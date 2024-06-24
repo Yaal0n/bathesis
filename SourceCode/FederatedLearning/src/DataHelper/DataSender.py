@@ -2,7 +2,7 @@ from typing import List
 
 import requests
 
-from src.datahelper.DataEncryptor import EncryptorA
+from src.datahelper.DataEncryptor import Encryptor
 from src.datahelper.StockData import StockData
 
 
