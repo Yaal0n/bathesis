@@ -1,0 +1,19 @@
+2xx: Success
+200 OK: The request has succeeded.
+201 Created: The request has been fulfilled and a new resource has been created.
+204 No Content: The server successfully processed the request, but is not returning any content.
+3xx: Redirection
+301 Moved Permanently: The resource has been moved to a new URL permanently.
+302 Found: The resource has been moved to a new URL temporarily.
+304 Not Modified: The resource has not been modified since the last request.
+4xx: Client Error
+400 Bad Request: The server could not understand the request due to invalid syntax.
+401 Unauthorized: Authentication is required and has failed or has not yet been provided.
+403 Forbidden: The client does not have access rights to the content.
+404 Not Found: The server can not find the requested resource.
+409 Conflict: The request could not be completed due to a conflict with the current state of the resource.
+422 Unprocessable Entity: The server understands the content type of the request entity, but was unable to process the contained instructions.
+5xx: Server Error
+500 Internal Server Error: The server encountered an unexpected condition that prevented it from fulfilling the request.
+502 Bad Gateway: The server was acting as a gateway or proxy and received an invalid response from the upstream server.
+503 Service Unavailable: The server is not ready to handle the request, often due to temporary overloading or maintenance.

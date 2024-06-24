@@ -1,4 +1,5 @@
 code explanations:
 	BaseModel for communication: 		provided by pydantic, is a class. used for data validation/serialization/deserialization and settings management.
 						is BaseClass for creating data models that can be used for request/response bodies and settings
+						validates if requestBody meets basemodel format => Validation works through StockData.parse_raw(data)
 	Server/Client key for encryption:	store key as environment variable and access it through that 

@@ -2,6 +2,7 @@
 from typing import Dict, List
 import uuid
 from src.datahelper import StockData
+from src.exceptions import StockDataInsertionException
 
 # Pydantic models
 
@@ -13,6 +14,9 @@ class DataManager:
 
     def insert_stock_data_for_ticker(self, ticker: str, stock_data: StockData):
         self.all_stocks[ticker] = stock_data
+
+        if self.all_stocks.get(ticker) != stock_data:
+            raise StockDataInsertionException(f"Failed to insert stock data for ticker {ticker}")
 
     def register_client(self) -> str:
         client_id = str(uuid.uuid4())

@@ -1,0 +1,3 @@
+pip install yahoofinancials
+pip install fastapi uvicorn
+pip install cryptography

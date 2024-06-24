@@ -1,19 +1,24 @@
 from typing import List
-
+import logging
+import src.logging_config
 import requests
-
 from src.datahelper.DataEncryptor import Encryptor
 from src.datahelper.StockData import StockData
+from src.exceptions import StockDataInsertionException
 
+src.logging_config.setup_logging()
+logger = logging.getLogger('DataSender')
 
 class DataSender:
     def __init__(self, hostname: str, port: int, encryption_key: str):
         self.hostname = hostname
         self.port = port
         self.encryptor = Encryptor(encryption_key)
+        logger.info("DataSender initialized with hostname %s and port %s", hostname, port)
 
     def send_to_distribution_server(self, total_stock_data: dict[str, List[StockData]]):
         for ticker in total_stock_data:
+            logger.debug("Stockdata for ticker %s: %s", ticker, total_stock_data[ticker])
             encrypted_stock_data = []
 
             for price_data in total_stock_data[ticker]:
@@ -21,13 +26,16 @@ class DataSender:
                 encrypted_price_data = self.encryptor.encrypt(price_data_json.encode())
                 encrypted_stock_data.append(encrypted_price_data.decode())
 
+            logger.debug("Encrypted stock data for ticker %s: %s", ticker, str(encrypted_stock_data))
+
             response = requests.post(
                 f"{self.hostname}{self.port}/{ticker}/insertData",
                 json=encrypted_stock_data
             )
 
             if response.status_code == 201:
-                print(f"Response from server: {response.json()}")
+                logger.info("Stock data sent successfully for ticker %s. Response: %s", ticker, response.text)
             else:
-                print(f"Failed to insert data. Status code: {response.status_code}, Response: {response.text}")
+                logger.error("Failed to insert data for ticker %s. Status code: %s, Response: %s", ticker, response.status_code, response.text)
+                raise StockDataInsertionException(f"Failed to insert data for ticker {ticker}. Response: {response.text}")
 
