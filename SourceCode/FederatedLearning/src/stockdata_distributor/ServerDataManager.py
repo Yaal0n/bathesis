@@ -1,7 +1,7 @@
-# DataHandler/ServerDataManager.py
+# stockdata_distributor/ServerDataManager.py
 from typing import Dict, List
 import uuid
-from src.DataHelper import StockData
+from src.datahelper import StockData
 
 # Pydantic models
 

@@ -3,11 +3,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from typing import List
 from dotenv import load_dotenv
-
-# Import classes from DataEncryptor and ServerDataManager using absolute imports
-from src.DataHelper.DataEncryptor import Encryptor
+from src.datahelper.DataEncryptor import Encryptor
 from ServerDataManager import DataManager
-from src.DataHelper.StockData import RegisterClientResponse, GetStockDataResponse, StockData
+from src.datahelper.StockData import RegisterClientResponse, GetStockDataResponse, StockData
 
 app = FastAPI()
 
@@ -76,11 +74,3 @@ async def get_stock_data(client_id: str):
     decrypted_data = {ticker: encryptor.decrypt(data) for ticker, data in encrypted_data.items()}
     return {"stock_data": decrypted_data}
 
-
-@app.post("/{client_id}/addTicker/{ticker}")
-async def add_ticker_to_client(client_id: str, ticker: str):
-    try:
-        data_manager.add_ticker_to_client(client_id, ticker)
-        return {"message": f"Ticker {ticker} added to client {client_id}."}
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))

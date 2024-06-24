@@ -1,4 +1,3 @@
-# DataHandler/DataEncryptor.py
 from cryptography.fernet import Fernet
 
 class Encryptor:
