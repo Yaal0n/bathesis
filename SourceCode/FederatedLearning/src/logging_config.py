@@ -8,4 +8,3 @@ def setup_logging():
     logging.getLogger('YFScraper').setLevel(logging.INFO)
     logging.getLogger('DataDistributionServer').setLevel(logging.DEBUG)
     logging.getLogger('Scraper').setLevel(logging.INFO)
-    logging.getLogger('YFScraper').setLevel(logging.INFO)
