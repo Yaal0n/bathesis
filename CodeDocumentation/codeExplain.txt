@@ -2,4 +2,8 @@ code explanations:
 	BaseModel for communication: 		provided by pydantic, is a class. used for data validation/serialization/deserialization and settings management.
 						is BaseClass for creating data models that can be used for request/response bodies and settings
 						validates if requestBody meets basemodel format => Validation works through StockData.parse_raw(data)
-	Server/Client key for encryption:	store key as environment variable and access it through that 
+	StockData				StockData could have been dict[Date, Prices[]] but this not extendable enough, therefore I created StockData object that can be extended with new attributes such as volume
+	Server/Client key for encryption:	store key as environment variable and access it through that
+	Scraper/DistributionServer:		Currently Scraper posts StockData to distributionServer, alternative approach is to implement api endpoints for every single scraper
+						But then every single scraper needs to register on DistributionServer and DistributionServer also has to implement endpoints and check if data is already available
+						by calling scraper endpoint => leads to redundant code. Opted for Scraper sends data to DistributionServer => no registering, no constant checking (polling), data will be sent when it's available

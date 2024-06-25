@@ -1,0 +1,29 @@
+import logging
+
+import src
+from src.environment_configuration.StartConfigurationParser import StartConfigurationParser
+from src.exceptions.InvalidStartConifgurationException import InvalidStartConfigurationException
+
+src.logging_config.setup_logging()
+logger = logging.getLogger('ScraperConfigurationParser')
+
+class ClientConfigurationParser(StartConfigurationParser):
+    def get_encryption_key(self) -> str:
+        """
+        Retrieves the client-specific encryption key from the start configuration.
+
+        Returns:
+            str: The encryption key.
+
+        Raises:
+            InvalidStartConfigurationException: If the encryption key is not found in the start configuration.
+        """
+        encryption_key = self.config_parser.get('DistributionServerDetails', 'client_distribution_key')
+
+        if not encryption_key:
+            logger.error("Encryption key for data distribution server not found in start configuration!")
+            raise InvalidStartConfigurationException(
+                "Encryption key for data distribution server not found in start configuration!")
+
+        return encryption_key
+

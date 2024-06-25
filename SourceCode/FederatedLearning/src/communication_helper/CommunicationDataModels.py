@@ -1,10 +1,12 @@
 from pydantic import BaseModel
-from typing import Dict, List
+from typing import Dict
+
+from src.communication_helper import EClientType
 
 
 class StockData(BaseModel):
     """
-    Model representing stock data, ensures validation of incoming request bodies.
+    Model representing stock data, ensures validation of incoming request containing StockData.
 
     Attributes:
         date (str): The date of the stock data.
@@ -14,6 +16,13 @@ class StockData(BaseModel):
     date: str
     closing_price: float
     opening_price: float
+
+
+# class RegisterClientRequest(BaseModel):
+#     client_type: EClientType
+#
+#     class Config:
+#         arbitrary_types_allowed = True
 
 
 class RegisterClientResponse(BaseModel):

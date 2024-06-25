@@ -2,8 +2,8 @@ from typing import List
 import logging
 import src.logging_config
 import requests
-from src.datahelper.DataEncryptor import Encryptor
-from src.datahelper.StockData import StockData
+from src.communication_helper.DataEncryptor import Encryptor
+from src.communication_helper.CommunicationDataModels import StockData
 from src.exceptions import StockDataInsertionException
 
 src.logging_config.setup_logging()

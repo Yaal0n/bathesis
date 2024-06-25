@@ -4,33 +4,42 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
 from typing import List
 from dotenv import load_dotenv
-from src.datahelper.DataEncryptor import Encryptor
-from ServerDataManager import DataManager
-from src.datahelper.StockData import RegisterClientResponse, GetStockDataResponse, StockData
+from src.communication_helper.DataEncryptor import Encryptor
+from DistributionServerDataManager import DistributionServerDataManager
+from src.communication_helper.CommunicationDataModels import RegisterClientResponse, GetStockDataResponse, StockData
 import logging
 import src.logging_config
-from src.exceptions import StockDataInsertionException
+from src.communication_helper.EClientType import EClientType
+from src.environment_configuration.DistributionServerConfigurationParser import DistributionServerConfigurationParser
+from src.exceptions import StockDataInsertionException, ClientRegistrationException
 
 app = FastAPI()
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '../encryptionKey.env'))
 
-# Initialize Encryptor with a generated key
-key = os.getenv('FERNET_KEY')
-if not key:
-    raise ValueError("FERNET_KEY environment variable is not set")
-encryptor = Encryptor(key)
+# # Initialize Encryptor with a generated key
+# key = os.getenv('FERNET_KEY')
+# if not key:
+#     raise ValueError("FERNET_KEY environment variable is not set")
+# encryptor = Encryptor(key)
 
+config_parser = DistributionServerConfigurationParser()
+scraper_encryption_key, client_encryption_key = config_parser.get_encryption_key()
+
+scraper_encryptor = Encryptor(scraper_encryption_key)
+client_encryptor = Encryptor(client_encryption_key)
 # Initialize DataManager
-data_manager = DataManager()
+data_manager = DistributionServerDataManager()
 
 src.logging_config.setup_logging()
 logger = logging.getLogger('DataDistributionServer')
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request, exception: RequestValidationError):
     logger.error("Validation error for request: %s; exception message: %s", str(request), exception)
     raise HTTPException(status_code=400, detail=str(exception))
+
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root():
@@ -57,7 +66,7 @@ async def insert_data(stock_ticker: str, encrypted_total_stock_data: List[str]):
 
         for price_data in encrypted_total_stock_data:
             logger.debug("Received encrypted price_data: %s", price_data)
-            decrypted_data = encryptor.decrypt(price_data.encode())
+            decrypted_data = scraper_encryptor.decrypt(price_data.encode())
             logger.debug("Decrypted price_data: %s", str(decrypted_data))
             decrypted_data_list.append(decrypted_data)
 
@@ -75,13 +84,18 @@ async def insert_data(stock_ticker: str, encrypted_total_stock_data: List[str]):
         logger.error("Unexpected error while inserting stock data: %s", str(e))
         raise HTTPException(status_code=500, detail=str(e))
 
-##UNFINISHED
+
 @app.post("/registerClient", response_model=RegisterClientResponse)
-async def register_client():
-    client_id = data_manager.register_client()
-    return {"clientID": client_id}
+async def register_client(client_type: EClientType):
+    try:
+        client_id = data_manager.register_client(client_type)
+        logger.info("Client with client_id %s successfully registered!", client_id)
+        return {"clientID": client_id}
+    except ClientRegistrationException as e:
+        logger.error("Client registration failed: %s", str(e))
+        raise HTTPException(status_code=500, detail=str(e))
 
-
+##UNFINISHED
 @app.get("/{client_id}/getStockData", response_model=GetStockDataResponse)
 async def get_stock_data(client_id: str):
     try:
