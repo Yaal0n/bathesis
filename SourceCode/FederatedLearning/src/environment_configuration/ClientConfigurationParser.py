@@ -5,7 +5,8 @@ from src.environment_configuration.StartConfigurationParser import StartConfigur
 from src.exceptions.InvalidStartConifgurationException import InvalidStartConfigurationException
 
 src.logging_config.setup_logging()
-logger = logging.getLogger('ScraperConfigurationParser')
+logger = logging.getLogger('ClientConfigurationParser')
+
 
 class ClientConfigurationParser(StartConfigurationParser):
     def get_encryption_key(self) -> str:
@@ -26,4 +27,3 @@ class ClientConfigurationParser(StartConfigurationParser):
                 "Encryption key for data distribution server not found in start configuration!")
 
         return encryption_key
-
