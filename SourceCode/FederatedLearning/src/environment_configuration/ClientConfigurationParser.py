@@ -1,6 +1,6 @@
 import logging
 
-import src
+import src.logging_config
 from src.environment_configuration.StartConfigurationParser import StartConfigurationParser
 from src.exceptions.InvalidStartConifgurationException import InvalidStartConfigurationException
 

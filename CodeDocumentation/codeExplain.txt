@@ -7,3 +7,6 @@ code explanations:
 	Scraper/DistributionServer:		Currently Scraper posts StockData to distributionServer, alternative approach is to implement api endpoints for every single scraper
 						But then every single scraper needs to register on DistributionServer and DistributionServer also has to implement endpoints and check if data is already available
 						by calling scraper endpoint => leads to redundant code. Opted for Scraper sends data to DistributionServer => no registering, no constant checking (polling), data will be sent when it's available
+	run distributionserver			execute run_data_distribution_server.py with 
+
+	requirements.txt			contains all needed packages/libraries for project, can be updated by pip freeze > requirements.txt, packages from it can be installed by pip install -r requirements.txt
