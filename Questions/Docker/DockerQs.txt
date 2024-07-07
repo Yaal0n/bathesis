@@ -1,0 +1,23 @@
+UseCase Python-only:	Currently communication works by starting 			distributionserver first and then 				scrapercoordinator. Scrapercoordinator takes 			hostname/port from config file and sends 			data to distributionserver. 
+			Advantage: python files can be executed 			separately => easier testing and no overhead 			such as docker & co needed
+			Disadvantage: manually starting distribution
+UseCase Docker-only:	Set up docker compose to use shared network 			=> allows containers to resolve each other 			by their service names instead of reading 			hostname from config files
+			Advantage: everything clean and simple in 			docker
+			Disadvantage: python files regarding 				scraping/distribution can only be executed 			inside docker
+UseCase 
+In + Outside Docker: 	Approach 1: Use environment variables to 			configure server URL in scraper 
+			Set environment variable to docker service 			name in scrapercoordinator dockerfile
+			Disadvantage: hardcoded servicename
+			
+			Approach2: 
+
+def is_running_in_docker():
+    """Check if the script is running inside a Docker container."""
+    path = '/proc/1/cgroup'
+    return os.path.exists('/.dockerenv') or (os.path.isfile(path) and any('docker' in line for line in open(path)))
+
+# Dynamically set the server URL based on the environment
+if is_running_in_docker():
+    server_url = 'http://datadistributionserver:8000'
+else:
+    server_url = 'http://127.0.0.1:8000'
