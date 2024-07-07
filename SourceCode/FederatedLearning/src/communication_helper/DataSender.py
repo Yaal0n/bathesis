@@ -4,7 +4,7 @@ import src.logging_config
 import requests
 from src.communication_helper.DataEncryptor import Encryptor
 from src.communication_helper.CommunicationDataModels import StockData
-from src.exceptions import StockDataInsertionException
+from src.exceptions.StockDataInsertionException import StockDataInsertionException
 
 src.logging_config.setup_logging()
 logger = logging.getLogger('DataSender')

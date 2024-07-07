@@ -4,10 +4,11 @@ import uuid
 
 from src.communication_helper.CommunicationDataModels import StockData
 from src.communication_helper.EClientType import EClientType
-from src.exceptions import StockDataInsertionException, ClientRegistrationException
+
 import logging
 import src.logging_config
-
+from src.exceptions.StockDataInsertionException import StockDataInsertionException
+from src.exceptions.ClientRegistrationException import ClientRegistrationException
 src.logging_config.setup_logging()
 logger = logging.getLogger('DistributionServerDataManager')
 
@@ -17,7 +18,7 @@ class DistributionServerDataManager:
         self.clients: Dict[str, EClientType] = {}
         self.all_stocks: Dict[str, List[StockData]] = {}
 
-    def insert_stock_data_for_ticker(self, ticker: str, stock_data: StockData):
+    def insert_stock_data_for_ticker(self, ticker: str, stock_data: List[StockData]):
         self.all_stocks[ticker] = stock_data
 
         for stock_ticker in self.all_stocks.keys():
@@ -40,7 +41,7 @@ class DistributionServerDataManager:
         if client_id not in self.clients:
             raise ValueError("Client not found")
 
-        return {ticker: self.stock_data[ticker] for ticker in self.clients[client_id] if ticker in self.stock_data}
+        return {ticker: self.all_stocks[ticker] for ticker in self.clients[client_id] if ticker in self.stock_data}
 
     def add_ticker_to_client(self, client_id: str, ticker: str):
         if client_id not in self.clients:

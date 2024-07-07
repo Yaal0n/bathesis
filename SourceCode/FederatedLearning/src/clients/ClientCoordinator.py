@@ -1,45 +1,99 @@
+import logging
+
 import docker
-import json
 import os
 
+import requests
 
-def read_start_config(config_path):
-    with open(config_path, 'r') as file:
-        return json.load(file)
+import src.logging_config
+from src.clients.CentralizedMLClient import CentralizedMLClient
+from src.clients.FLClient import FLClient
+from src.clients.TrainingClient import TrainingClient
+from src.communication_helper.CommunicationDataModels import RegisterClientRequest
+from src.environment_configuration.ClientConfigurationParser import ClientConfigurationParser
+from src.exceptions.ClientRegistrationException import ClientRegistrationException
+
+src.logging_config.setup_logging()
+logger = logging.getLogger('ClientCoordinator')
 
 
-def create_client_container(client_id, client_type, docker_client):
-    image_name = 'flclient_image' if client_type == 'FLClient' else 'centralizedmlclient_image'
-    container_name = f'{client_type.lower()}_{client_id}'
+# def create_client_container(client_type: EClientType):
+#     image_name = 'flclient_image' if client_type == 'FLClient' else 'centralizedmlclient_image'
+#     container_name = f'{client_type.lower()}_{client_id}'
+#
+#     docker_client.containers.run(
+#         image=image_name,
+#         name=container_name,
+#         detach=True,
+#         volumes={
+#             os.getcwd(): {'bind': '/app', 'mode': 'rw'}
+#         },
+#         environment={
+#             'CLIENT_ID': client_id,
+#             'CLIENT_TYPE': client_type
+#         }
+#     )
+#     print(f'{client_type} container {container_name} created and started.')
 
-    docker_client.containers.run(
-        image=image_name,
-        name=container_name,
-        detach=True,
-        volumes={
-            os.getcwd(): {'bind': '/app', 'mode': 'rw'}
-        },
-        environment={
-            'CLIENT_ID': client_id,
-            'CLIENT_TYPE': client_type
-        }
-    )
-    print(f'{client_type} container {container_name} created and started.')
+
+def _register_client_at_server(client_to_register: TrainingClient, hostname: str, port: int) -> str:
+    try:
+        payload = RegisterClientRequest(client_type=client_to_register.client_type).dict()
+        logger.debug("EClientType of client_to_register: %s", client_to_register.client_type)
+        registration_response = requests.post(
+            f"{hostname}{port}/registerClient",
+            json=payload
+        )
+        registration_response.raise_for_status()
+
+        if registration_response.status_code == 200:
+            data = registration_response.json()
+            client_id = data.get("clientID")
+            logger.info("Client %s with clientID %s registered successfully!", client_to_register.client_type,
+                        client_id)
+            return client_id
+        else:
+            logger.error("Failed to register client with EClientType %s. Status code: %s, Response: %s",
+                         client_to_register.client_type, registration_response.status_code, registration_response.text)
+            raise ClientRegistrationException(
+                f"Failed to register client with EClientType {client_to_register.client_type}. Response: {registration_response.text}")
+    except requests.exceptions.HTTPError as http_err:
+        logger.error("HTTP error occurred: %s", str(http_err))
+        raise ClientRegistrationException(f"HTTP error occurred: {str(http_err)}")
+    except requests.RequestException as e:
+        logger.error("Request failed: %s", str(e))
+        raise ClientRegistrationException(f"Request failed: {str(e)}")
 
 
 def main():
+    client_config_parser = ClientConfigurationParser()
+    fl_clients_amount, centralized_ml_clients_amount = client_config_parser.get_client_configuration()
+    distribution_server_hostname = client_config_parser.get_distribution_server_host_name()
+    distribution_server_port = client_config_parser.get_distribution_server_port()
+
+    for i in range(fl_clients_amount):
+        fl_client = FLClient()
+        client_id = _register_client_at_server(fl_client, distribution_server_hostname, distribution_server_port)
+        fl_client.client_id = client_id
+
+    for i in range(centralized_ml_clients_amount):
+        centralized_ml_client = CentralizedMLClient()
+        client_id = _register_client_at_server(centralized_ml_client, distribution_server_hostname,
+                                               distribution_server_port)
+        centralized_ml_client.client_id = client_id
+
     # Initialize Docker client
-    docker_client = docker.from_env()
-
-    # Read start configuration
-    config_path = './src/environment_configuration/startConfiguration.json'
-    start_config = read_start_config(config_path)
-
-    client_amount = start_config['clientAmount']
-
-    for i in range(client_amount):
-        create_client_container(i, 'FLClient', docker_client)
-        create_client_container(i, 'CentralizedMLClient', docker_client)
+    # docker_client = docker.from_env()
+    #
+    # # Read start configuration
+    # config_path = './src/environment_configuration/startConfiguration.json'
+    # start_config = read_start_config(config_path)
+    #
+    # client_amount = start_config['clientAmount']
+    #
+    # for i in range(client_amount):
+    #     create_client_container(i, 'FLClient', docker_client)
+    #     create_client_container(i, 'CentralizedMLClient', docker_client)
 
 
 if __name__ == '__main__':

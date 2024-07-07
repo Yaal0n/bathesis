@@ -16,3 +16,5 @@ def setup_logging():
 
     logging.getLogger('DataSender').setLevel(logging.DEBUG)
 
+    logging.getLogger('ClientCoordinator').setLevel(logging.DEBUG)
+

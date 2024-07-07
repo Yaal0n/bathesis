@@ -1,7 +1,7 @@
 from typing import List
 
 from yahoofinancials import YahooFinancials
-
+import src
 from src.communication_helper.CommunicationDataModels import StockData
 from src.datascraper.Scraper import Scraper
 import logging

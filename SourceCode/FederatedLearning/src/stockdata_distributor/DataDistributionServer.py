@@ -5,8 +5,9 @@ from fastapi.responses import HTMLResponse
 from typing import List
 from dotenv import load_dotenv
 from src.communication_helper.DataEncryptor import Encryptor
-from DistributionServerDataManager import DistributionServerDataManager
-from src.communication_helper.CommunicationDataModels import RegisterClientResponse, GetStockDataResponse, StockData
+from .DistributionServerDataManager import DistributionServerDataManager
+from src.communication_helper.CommunicationDataModels import RegisterClientResponse, GetStockDataResponse, StockData, \
+    RegisterClientRequest
 import logging
 import src.logging_config
 from src.communication_helper.EClientType import EClientType
@@ -85,11 +86,11 @@ async def insert_data(stock_ticker: str, encrypted_total_stock_data: List[str]):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/registerClient", response_model=RegisterClientResponse)
-async def register_client(client_type: EClientType):
+@app.post("/registerClient", status_code=200)
+async def register_client(client_request: RegisterClientRequest):
     try:
-        client_id = data_manager.register_client(client_type)
-        logger.info("Client with client_id %s successfully registered!", client_id)
+        client_id = data_manager.register_client(client_request.client_type)
+        logger.info("Client with client_id %s and EClientType %s successfully registered!", client_id, client_request.client_type)
         return {"clientID": client_id}
     except ClientRegistrationException as e:
         logger.error("Client registration failed: %s", str(e))

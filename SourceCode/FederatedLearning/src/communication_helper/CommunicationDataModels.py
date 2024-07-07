@@ -18,12 +18,11 @@ class StockData(BaseModel):
     opening_price: float
 
 
-# class RegisterClientRequest(BaseModel):
-#     client_type: EClientType
-#
-#     class Config:
-#         arbitrary_types_allowed = True
+class RegisterClientRequest(BaseModel):
+    client_type: EClientType
 
+    class Config:
+        arbitrary_types_allowed = True
 
 class RegisterClientResponse(BaseModel):
     clientID: str

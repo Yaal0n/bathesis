@@ -1,3 +1,5 @@
 pip install yahoofinancials
 pip install fastapi uvicorn
 pip install cryptography
+
+python 3.12.4

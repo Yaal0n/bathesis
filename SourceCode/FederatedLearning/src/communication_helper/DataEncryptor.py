@@ -8,12 +8,12 @@ class Encryptor:
     Attributes:
         cipher (Fernet): An instance of Fernet initialized with the provided key.
     """
-    def __init__(self, key: bytes):
+    def __init__(self, key: str):
         """
         Initializes the Encryptor with a given key.
 
         Args:
-            key (bytes): The encryption key to use. Must be 32 url-safe base64-encoded bytes.
+            key (str): The encryption key to use. Must be 32 url-safe base64-encoded bytes.
         """
         self.cipher = Fernet(key)
 
