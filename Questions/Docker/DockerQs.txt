@@ -1,4 +1,4 @@
-UseCase Python-only:	Currently communication works by starting 			distributionserver first and then 				scrapercoordinator. Scrapercoordinator takes 			hostname/port from config file and sends 			data to distributionserver. 
+UseCase Python-only:	Currently communication works by starting distributionserver first and then scrapercoordinator. Scrapercoordinator takes hostname/port from config file and sends 			data to distributionserver. 
 			Advantage: python files can be executed 			separately => easier testing and no overhead 			such as docker & co needed
 			Disadvantage: manually starting distribution
 UseCase Docker-only:	Set up docker compose to use shared network 			=> allows containers to resolve each other 			by their service names instead of reading 			hostname from config files
@@ -21,3 +21,9 @@ if is_running_in_docker():
     server_url = 'http://datadistributionserver:8000'
 else:
     server_url = 'http://127.0.0.1:8000'
+
+
+
+above is redundant has been solved to be runnable in and outside of docker, hostname in startconfig needs to be changed accordingly => 127.0.0.1:8000 for python, datadistributionserver:8000 for docker
+
+Currently Clientcoordinator spawns containers for every single FLClient and registers the FLClient at the distribution and aggregation server => considering Single responsibility and coupling this is a good approach, but considering RL scenario => registration should be handled by client as there is no clientcoordinator IRL. ALSO: does the registration also have to be encrypted/secure such as the data transfer or can I let registration be simple

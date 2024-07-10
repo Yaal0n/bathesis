@@ -10,6 +10,7 @@ from src.clients.CentralizedMLClient import CentralizedMLClient
 from src.clients.FLClient import FLClient
 from src.clients.TrainingClient import TrainingClient
 from src.communication_helper.CommunicationDataModels import RegisterClientRequest
+from src.communication_helper.EClientType import EClientType
 from src.environment_configuration.ClientConfigurationParser import ClientConfigurationParser
 from src.exceptions.ClientRegistrationException import ClientRegistrationException
 
@@ -17,23 +18,25 @@ src.logging_config.setup_logging()
 logger = logging.getLogger('ClientCoordinator')
 
 
-# def create_client_container(client_type: EClientType):
-#     image_name = 'flclient_image' if client_type == 'FLClient' else 'centralizedmlclient_image'
-#     container_name = f'{client_type.lower()}_{client_id}'
-#
-#     docker_client.containers.run(
-#         image=image_name,
-#         name=container_name,
-#         detach=True,
-#         volumes={
-#             os.getcwd(): {'bind': '/app', 'mode': 'rw'}
-#         },
-#         environment={
-#             'CLIENT_ID': client_id,
-#             'CLIENT_TYPE': client_type
-#         }
-#     )
-#     print(f'{client_type} container {container_name} created and started.')
+def create_client_container(client: TrainingClient):
+    image_name = 'flclient_image' if client.client_type == EClientType.FEDERATED_LEARNING else 'centralizedmlclient_image'
+    container_name = f'{client.client_type.lower()}_{client.client_id}'
+
+    docker_client = docker.from_env()
+    docker_client.containers.run(
+        image=image_name,
+        name=container_name,
+        detach=True,
+        volumes={
+            '/Users/yungi/Desktop/Neuer Ordner': {'bind': '/app', 'mode': 'rw'}
+        },
+        environment={
+            'CLIENT_ID': client.client_id,
+            'CLIENT_TYPE': client.client_type
+        }
+    )
+    logger.info("Client [%s,%s] container with container name %s created and started", client.client_type, client.client_id,
+                container_name)
 
 
 def _register_client_at_server(client_to_register: TrainingClient, hostname: str, port: int) -> str:
@@ -75,12 +78,14 @@ def main():
         fl_client = FLClient()
         client_id = _register_client_at_server(fl_client, distribution_server_hostname, distribution_server_port)
         fl_client.client_id = client_id
+        create_client_container(fl_client)
 
     for i in range(centralized_ml_clients_amount):
         centralized_ml_client = CentralizedMLClient()
         client_id = _register_client_at_server(centralized_ml_client, distribution_server_hostname,
                                                distribution_server_port)
         centralized_ml_client.client_id = client_id
+        create_client_container(centralized_ml_client)
 
     # Initialize Docker client
     # docker_client = docker.from_env()

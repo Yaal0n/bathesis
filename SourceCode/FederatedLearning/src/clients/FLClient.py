@@ -3,6 +3,7 @@ from src.communication_helper.EClientType import EClientType
 
 
 class FLClient(TrainingClient):
+
     def __init__(self):
         super().__init__(EClientType.FEDERATED_LEARNING)
 

@@ -1,0 +1,19 @@
+# Use the official Python image as the base image
+FROM python:3.12-slim
+
+# Set the working directory in the container
+WORKDIR /centralizedMLClient
+
+# Copy the requirements.txt file into the container
+COPY requirements.txt .
+
+# Install the required Python packages
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy the entire project into the container
+# Copy the entire project into the container
+COPY . .
+ENV PYTHONPATH=/centralizedMLClient
+
+# Run the application
+CMD ["python", "src/clients/CentralizedMLClient.py"]

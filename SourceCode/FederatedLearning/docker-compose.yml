@@ -31,3 +31,19 @@ services:
     depends_on:
       datadistributionserver:
         condition: service_healthy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  flclient:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.FLClient
+    container_name: flclient_image
+    image: flclient_image:latest
+
+  centralizedmlclient:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.CentralizedMLClient
+    container_name: centralizedmlclient_image
+    image: centralizedmlclient_image:latest
