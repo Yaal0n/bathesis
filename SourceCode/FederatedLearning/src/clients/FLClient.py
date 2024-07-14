@@ -7,9 +7,21 @@ class FLClient(TrainingClient):
     def __init__(self):
         super().__init__(EClientType.FEDERATED_LEARNING)
 
-    def preprocess_training_data(self):
-        pass
-    def train_model(self):
-        pass
+    def _initialize_local_database(self):
+        print("")
 
+    def _preprocess_training_data(self):
+        print("")
 
+    def _train_model(self):
+        print("")
+
+    def _send_training_data(self):
+        print("")
+
+    def process_training_data(self, training_data):
+        # self._initialize_local_database()
+        # self._preprocess_training_data()
+        # self._train_model()
+        # self._send_training_data()
+        print("")

@@ -6,7 +6,17 @@ class CentralizedMLClient(TrainingClient):
     def __init__(self):
         super().__init__(EClientType.CENTRALIZED_ML)
 
-    def preprocess_training_data(self):
+    def _initialize_local_database(self):
         pass
-    def train_model(self):
+
+    def _preprocess_training_data(self):
+        pass
+
+    def _train_model(self):
+        pass
+
+    def _send_training_data(self):
+        pass
+
+    def process_training_data(self):
         pass

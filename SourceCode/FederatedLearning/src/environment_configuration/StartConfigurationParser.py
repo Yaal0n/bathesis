@@ -67,6 +67,24 @@ class StartConfigurationParser(ABC):
 
         return distribution_server_port
 
+    def get_tickers(self) -> List[str]:
+        """
+        Retrieves the list of stock tickers to scrape from the start configuration.
+
+        Returns:
+            List[str]: A list of stock tickers.
+
+        Raises:
+            InvalidStartConfigurationException: If no tickers are found in the start configuration.
+        """
+        tickers = self.config_parser.get('Tickers', 'tickers').split(', ')
+
+        if not any(ticker.strip() for ticker in tickers):
+            logger.error("Tickers not found in start configuration!")
+            raise InvalidStartConfigurationException("Tickers not found in start configuration!")
+
+        return tickers
+
     @abstractmethod
     def get_encryption_key(self):
         pass

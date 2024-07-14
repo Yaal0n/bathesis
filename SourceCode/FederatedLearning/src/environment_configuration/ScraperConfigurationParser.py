@@ -31,24 +31,6 @@ class ScraperConfigurationParser(StartConfigurationParser):
 
         return encryption_key
 
-    def get_tickers(self) -> List[str]:
-        """
-        Retrieves the list of stock tickers to scrape from the start configuration.
-
-        Returns:
-            List[str]: A list of stock tickers.
-
-        Raises:
-            InvalidStartConfigurationException: If no tickers are found in the start configuration.
-        """
-        tickers = self.config_parser.get('Tickers', 'tickers').split(', ')
-
-        if not any(ticker.strip() for ticker in tickers):
-            logger.error("Tickers not found in start configuration!")
-            raise InvalidStartConfigurationException("Tickers not found in start configuration!")
-
-        return tickers
-
     def get_stock_data_begin_date(self) -> datetime:
         """
         Gets the begin_date parameter for scraping based on the start configuration.

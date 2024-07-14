@@ -27,3 +27,7 @@ else:
 above is redundant has been solved to be runnable in and outside of docker, hostname in startconfig needs to be changed accordingly => 127.0.0.1:8000 for python, datadistributionserver:8000 for docker
 
 Currently Clientcoordinator spawns containers for every single FLClient and registers the FLClient at the distribution and aggregation server => considering Single responsibility and coupling this is a good approach, but considering RL scenario => registration should be handled by client as there is no clientcoordinator IRL. ALSO: does the registration also have to be encrypted/secure such as the data transfer or can I let registration be simple
+
+FL to apply in situations where same stock is listed on different exchanges (dual-listing) but there are not many dual-listed companies available, also ok to just use stock that is listed on only one stock exchange and just divide the the stock data? Initial plan 
+
+Separate encryption key for each client? Or is one key sufficient where the clientcoordinator encrypts and decrypts and gives it to the clients

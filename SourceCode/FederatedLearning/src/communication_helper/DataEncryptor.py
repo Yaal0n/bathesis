@@ -17,27 +17,28 @@ class Encryptor:
         """
         self.cipher = Fernet(key)
 
-    def encrypt(self, data: bytes) -> bytes:
+    def encrypt(self, data: str) -> str:
         """
         Encrypts the provided data.
 
         Args:
-            data (bytes): The plaintext data to encrypt.
+            data (str): The plaintext data to encrypt.
 
         Returns:
-            bytes: The encrypted data.
+            str: The encrypted data.
         """
-        return self.cipher.encrypt(data)
+        encrypted_data = self.cipher.encrypt(data.encode())
+        return encrypted_data.decode()
 
-    def decrypt(self, encrypted_data: bytes) -> bytes:
+    def decrypt(self, encrypted_data: str) -> str:
         """
         Decrypts the provided encrypted data.
 
         Args:
-            encrypted_data (bytes): The encrypted data to decrypt.
+            encrypted_data (str): The encrypted data to decrypt.
 
         Returns:
-            bytes: The decrypted (plaintext) data.
+            str: The decrypted (plaintext) data.
         """
-        decrypted_data = self.cipher.decrypt(encrypted_data)
-        return decrypted_data
+        decrypted_data = self.cipher.decrypt(encrypted_data.encode())
+        return decrypted_data.decode()

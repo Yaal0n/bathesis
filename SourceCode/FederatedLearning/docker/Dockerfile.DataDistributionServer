@@ -19,4 +19,4 @@ EXPOSE 8000
 ENV PYTHONPATH=/distributionserver
 
 # Run the application
-CMD ["fastapi", "run", "src/stockdata_distributor/DataDistributionServer.py", "--port", "8000", "--host", "0.0.0.0"]
+CMD ["fastapi", "run", "src/stockdata_distributor/DataDistributionServer.py", "--port", "8000"]
