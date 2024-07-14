@@ -1,1 +1,3 @@
 When training models and separating dataset into training and validation dataset: List[StockData] eventually not sorted by date!! Need to modify insert_stock_data_for_ticker on ServerDataManager
+
+Token for gitlab on pc pycharm: glpat-YfjzMBdzvvqzxDUs7NHA

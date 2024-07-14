@@ -1,0 +1,1 @@
+Kept encryptor simple without method such as encrypt(TickerData) because Clients, DistributionServer, AggregationServer all have access to encryptor class => privacy at risk, because all participants know about TickerData and can eventually en/decrypt it
