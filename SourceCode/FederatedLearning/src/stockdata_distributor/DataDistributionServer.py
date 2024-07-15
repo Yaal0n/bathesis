@@ -2,7 +2,7 @@ import os
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
-from typing import List
+
 from dotenv import load_dotenv
 from src.communication_helper.DataEncryptor import Encryptor
 from .DistributionServerDataManager import DistributionServerDataManager
@@ -10,12 +10,12 @@ from src.communication_helper.CommunicationDataModels import StockData, \
     RegisterClientRequest, TickerData, EncryptedStockData
 import logging
 import src.logging_config
-from src.communication_helper.EClientType import EClientType
+
 from src.environment_configuration.DistributionServerConfigurationParser import DistributionServerConfigurationParser
 from src.exceptions import StockDataInsertionException, ClientRegistrationException
 
 app = FastAPI()
-
+data_first_time_ready = True
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '../encryptionKey.env'))
 
@@ -29,8 +29,7 @@ config_parser = DistributionServerConfigurationParser()
 scraper_encryption_key, client_encryption_key = config_parser.get_encryption_key()
 
 scraper_encryptor = Encryptor(scraper_encryption_key)
-# client_encryptor = Encryptor(client_encryption_key)
-# Initialize DataManager
+
 data_manager = DistributionServerDataManager()
 
 src.logging_config.setup_logging()
@@ -58,33 +57,6 @@ async def read_root():
     """
     return HTMLResponse(content=html_content)
 
-
-# @app.post("/{stock_ticker}/insertData", status_code=201)
-# async def insert_data(stock_ticker: str, encrypted_total_stock_data: List[str]):
-#     try:
-#         decrypted_data_list = []
-#
-#         logger.debug("Received encrypted data: %s", str(encrypted_total_stock_data))
-#
-#         for price_data in encrypted_total_stock_data:
-#             logger.debug("Received encrypted price_data: %s", price_data)
-#             decrypted_data = scraper_encryptor.decrypt(price_data.encode())
-#             logger.debug("Decrypted price_data: %s", str(decrypted_data))
-#             decrypted_data_list.append(decrypted_data)
-#
-#         stock_data_list = [StockData.parse_raw(decrypted_data) for decrypted_data in decrypted_data_list]
-#
-#         data_manager.insert_stock_data_for_ticker(stock_ticker, stock_data_list)
-#
-#         logger.info("Stock data inserted successfully for ticker %s", stock_ticker)
-#
-#         return {"message": "Stock data inserted successfully."}
-#     except StockDataInsertionException as e:
-#         logger.error("Inserting stock data failed: %s", str(e))
-#         raise HTTPException(status_code=500, detail=str(e))
-#     except Exception as e:
-#         logger.error("Unexpected error while inserting stock data: %s", str(e))
-#         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/insertData", status_code=201)
 async def insert_data(ticker_data: TickerData):
@@ -142,10 +114,17 @@ async def register_client(client_request: RegisterClientRequest):
 
 @app.get("/training-data/status")
 async def check_ready():
+    global data_first_time_ready
+
     tickers_needed = set(config_parser.get_tickers())
     tickers_received = set(data_manager.all_stocks)
 
+    if tickers_received == tickers_needed and data_first_time_ready:
+        data_manager.initialize_client_to_data_mapping()
+        data_first_time_ready = False
+
     return {"status": tickers_received == tickers_needed}
+
 
 @app.get("/{client_id}/getTrainingData", response_model=TickerData)
 async def get_stock_data(client_id: str):

@@ -14,6 +14,19 @@ services:
       timeout: 3s
       retries: 3
 
+  aggregationserver:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.AggregationServer
+    container_name: aggregationserver
+    ports:
+      - 8080:8080
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/" ]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
   scrapercoordinator:
     build:
       context: .
@@ -38,12 +51,11 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.FLClient
-    container_name: flclient_image
     image: flclient_image:latest
 
   centralizedmlclient:
     build:
       context: .
       dockerfile: docker/Dockerfile.CentralizedMLClient
-    container_name: centralizedmlclient_image
     image: centralizedmlclient_image:latest
+

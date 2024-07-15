@@ -5,6 +5,7 @@ from typing import Dict, List
 import docker
 
 import requests
+from docker.errors import ContainerError, ImageNotFound, APIError
 
 import src.logging_config
 from src.clients.CentralizedMLClient import CentralizedMLClient
@@ -21,19 +22,27 @@ logger = logging.getLogger('ClientCoordinator')
 
 
 def create_client_container(client: TrainingClient):
-    image_name = 'flclient_image' if client.client_type == EClientType.FEDERATED_LEARNING else 'centralizedmlclient_image'
+    image_name = 'flclient_image:latest' if client.client_type == EClientType.FEDERATED_LEARNING else 'centralizedmlclient_image:latest'
     container_name = f'{client.client_type.lower()}_{client.client_id}'
 
     docker_client = docker.from_env()
-    docker_client.containers.run(
-        image=image_name,
-        name=container_name,
-        detach=True,
-        environment={
-            'CLIENT_ID': client.client_id,
-            'CLIENT_TYPE': client.client_type
-        }
-    )
+    try:
+        docker_client.containers.run(
+            image=image_name,
+            name=container_name,
+            detach=True,
+            environment={
+                'CLIENT_ID': client.client_id,
+                'CLIENT_TYPE': client.client_type
+            }
+        )
+    except ContainerError as e:
+        logger.error("Container [%s] for client [%s, %s] failed to create!", image_name, client.client_id, client.client_type)
+        raise e
+    except ImageNotFound as e:
+        logger.error("Image %s not found to create client container!", image_name)
+        raise e
+
     logger.info("Client [%s,%s] container with container name %s created and started", client.client_type,
                 client.client_id,
                 container_name)
@@ -72,10 +81,6 @@ def _register_client_at_server(client_to_register: TrainingClient, hostname: str
         raise ClientRegistrationException(f"Request failed: {str(e)}")
 
 
-# def _generate_encryption_key_for_client() -> str:
-#     return Fernet.generate_key().decode('utf-8')
-
-
 def _get_training_data_for_client(client: TrainingClient, hostname: str, port: int) -> Dict[
     str, List[StockData]]:  #TODO change exceptions
     try:
@@ -93,10 +98,10 @@ def _get_training_data_for_client(client: TrainingClient, hostname: str, port: i
         for ticker, encrypted_stock_data in ticker_data.stock_data.items():
             decrypted_data_list = []
 
-            logger.debug("Received encrypted training data for client %s: %s", client.client_id, encrypted_stock_data)
+            #logger.debug("Received encrypted training data for client %s: %s", client.client_id, encrypted_stock_data)
 
             for price_data in encrypted_stock_data:
-                logger.debug("Received encrypted price_data in training data: %s", price_data)
+                #logger.debug("Received encrypted price_data in training data: %s", price_data)
                 decrypted_date = client_encryptor.decrypt(price_data.encrypted_date)
                 decrypted_closing_price = client_encryptor.decrypt(price_data.encrypted_closing_price)
                 decrypted_opening_price = client_encryptor.decrypt(price_data.encrypted_opening_price)
@@ -169,7 +174,12 @@ def main():
             logger.error("Received training data for client [%s] is empty!", client.client_id)
         else:
             for ticker, stockdata in training_data_for_client.items():
-                logger.debug("Received training data for client [%s]: {%s}: %s", client.client_id, ticker, stockdata)
+                stockdata_amount = len(stockdata)
+                first_date = stockdata[0].date
+                last_date = stockdata[stockdata_amount-1].date
+
+                logger.debug("Received training data for client [%s; %s]: {%s}: count=%d, first_date=%s, last_date=%s",
+                             client.client_id, client.client_type, ticker, stockdata_amount, first_date, last_date)
 
         client.process_training_data(training_data_for_client)
 

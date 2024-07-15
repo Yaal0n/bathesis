@@ -1,0 +1,22 @@
+# Use the official Python image as the base image
+FROM python:3.12
+
+# Set the working directory in the container
+WORKDIR /aggregationserver
+
+# Copy the requirements.txt file into the container
+COPY requirements.txt .
+
+# Install the required Python packages
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy the entire project into the container
+COPY . .
+
+# Expose the port the app runs on
+EXPOSE 8080
+
+ENV PYTHONPATH=/aggregationserver
+
+# Run the application
+CMD ["fastapi", "run", "src/aggregation_server/AggregationServer.py", "--port", "8080"]

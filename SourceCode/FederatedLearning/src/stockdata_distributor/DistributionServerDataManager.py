@@ -1,5 +1,6 @@
 # stockdata_distributor/DistributionServerDataManager.py
 import random
+from math import ceil
 from typing import Dict, List
 import uuid
 
@@ -10,6 +11,7 @@ import logging
 import src.logging_config
 from src.exceptions.StockDataInsertionException import StockDataInsertionException
 from src.exceptions.ClientRegistrationException import ClientRegistrationException
+
 src.logging_config.setup_logging()
 logger = logging.getLogger('DistributionServerDataManager')
 
@@ -43,16 +45,17 @@ class DistributionServerDataManager:
 
         return client_id
 
-    def get_ticker_data_for_client(self, client_id: str) -> Dict[str, List[StockData]]: #TODO add throws custom exception
+    def get_ticker_data_for_client(self, client_id: str) -> Dict[
+        str, List[StockData]]:  #TODO add throws custom exception
         if client_id not in self.clients:
-            raise ValueError("Client not found") #ClientNotFoundException
+            raise ValueError("Client not found")  #ClientNotFoundException
 
         client_type = self.clients[client_id]
 
         if client_type == EClientType.CENTRALIZED_ML:
             return self.all_stocks
         elif client_type == EClientType.FEDERATED_LEARNING:
-            self._initialize_client_to_data_mapping()
+            #self._initialize_client_to_data_mapping()
 
             if len(self.client_to_data_mapping) == 0:
                 logger.error("While getting training data for client [%s]: training data is empty!", client_id)
@@ -62,20 +65,40 @@ class DistributionServerDataManager:
 
             return self.client_to_data_mapping[client_id]
 
-    def _initialize_client_to_data_mapping(self):
+    def initialize_client_to_data_mapping(self):
         amount_tickers = len(self.all_stocks)
         amount_clients = len(self.clients)
+        client_ids = list(self.clients.keys())
 
         if amount_tickers == amount_clients:
             tickers = list(self.all_stocks.keys())
-            client_ids = list(self.clients.keys())
 
+            for i in range(amount_tickers):
+                self.client_to_data_mapping[i][tickers[i]] = self.all_stocks[tickers[i]]
             # Distribute tickers to clients using round-robin
-            for ticker_index, ticker in enumerate(tickers):
-                client_id = client_ids[ticker_index % len(client_ids)]
-                self.client_to_data_mapping[client_id][ticker] = self.all_stocks[ticker]
+            # for ticker_index, ticker in enumerate(tickers):
+            #     client_id = client_ids[ticker_index % len(client_ids)]
+            #     self.client_to_data_mapping[client_id][ticker] = self.all_stocks[ticker]
         else:
-            pass
+            client_index = 0
+            for ticker, stock_data_list in self.all_stocks.items():
+                total_stock_data = len(stock_data_list)
+
+                if total_stock_data == 0:  #TODO exception that all stocks is empty
+                    continue
+
+                chunk_size = ceil(
+                    total_stock_data / amount_clients)  #ceil rounds up to nearest integer, so uneven datasets get correctly split
+
+                for i in range(0, total_stock_data, chunk_size):
+                    data_chunk = stock_data_list[i:i + chunk_size]
+                    client_id = client_ids[client_index]
+
+                    if ticker not in self.client_to_data_mapping[client_id]:
+                        self.client_to_data_mapping[client_id][ticker] = []
+
+                    self.client_to_data_mapping[client_id][ticker].extend(data_chunk)
+                    client_index = (client_index + 1) % amount_clients
 
     # def _get_fraction_of_data(self, client_id: str, total_clients: int) -> Dict[str, List[StockData]]: #TODO throw custom exception if dataset is too small for amount of FL clients
     #     amount_tickers = len(self.all_stocks)

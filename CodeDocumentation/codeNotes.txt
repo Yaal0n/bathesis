@@ -1,3 +1,8 @@
 When training models and separating dataset into training and validation dataset: List[StockData] eventually not sorted by date!! Need to modify insert_stock_data_for_ticker on ServerDataManager
 
 Token for gitlab on pc pycharm: glpat-YfjzMBdzvvqzxDUs7NHA
+
+sometimes depending on stock exchange, data can be unevenly distributed. For example 19.6 is holiday on nyse but not in HK
+=> leads to one missing datapoint from the NYSE => clients that train on HK have one datapoint more 
+
+extra container for clients gets spawned and runs because in docker compose it builds and runs instantly
