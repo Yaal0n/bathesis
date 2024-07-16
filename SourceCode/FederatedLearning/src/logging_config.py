@@ -1,6 +1,7 @@
 import logging
 import logging.config
 
+
 def setup_logging():
     logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
@@ -17,4 +18,5 @@ def setup_logging():
     logging.getLogger('DataSender').setLevel(logging.DEBUG)
 
     logging.getLogger('ClientCoordinator').setLevel(logging.DEBUG)
-
+    logging.getLogger('FLClient').setLevel(logging.DEBUG)
+    logging.getLogger('TrainingClient').setLevel(logging.DEBUG)

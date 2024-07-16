@@ -26,6 +26,7 @@ def create_client_container(client: TrainingClient):
     container_name = f'{client.client_type.lower()}_{client.client_id}'
 
     docker_client = docker.from_env()
+
     try:
         docker_client.containers.run(
             image=image_name,
@@ -81,69 +82,69 @@ def _register_client_at_server(client_to_register: TrainingClient, hostname: str
         raise ClientRegistrationException(f"Request failed: {str(e)}")
 
 
-def _get_training_data_for_client(client: TrainingClient, hostname: str, port: int) -> Dict[
-    str, List[StockData]]:  #TODO change exceptions
-    try:
-        response = requests.get(f"{hostname}{port}/{client.client_id}/getTrainingData")
-        response.raise_for_status()
-        data = response.json()
+# def _get_training_data_for_client(client: TrainingClient, hostname: str, port: int) -> Dict[
+#     str, List[StockData]]:  #TODO change exceptions
+#     try:
+#         response = requests.get(f"{hostname}{port}/{client.client_id}/getTrainingData")
+#         response.raise_for_status()
+#         data = response.json()
+#
+#         client_encryptor = Encryptor(client.encryption_key)
+#
+#         # Instantiate TickerData from the response JSON
+#         ticker_data = TickerData(**data)
+#
+#         decrypted_data = {}
+#
+#         for ticker, encrypted_stock_data in ticker_data.stock_data.items():
+#             decrypted_data_list = []
+#
+#             #logger.debug("Received encrypted training data for client %s: %s", client.client_id, encrypted_stock_data)
+#
+#             for price_data in encrypted_stock_data:
+#                 #logger.debug("Received encrypted price_data in training data: %s", price_data)
+#                 decrypted_date = client_encryptor.decrypt(price_data.encrypted_date)
+#                 decrypted_closing_price = client_encryptor.decrypt(price_data.encrypted_closing_price)
+#                 decrypted_opening_price = client_encryptor.decrypt(price_data.encrypted_opening_price)
+#
+#                 try:
+#                     decrypted_closing_price = float(decrypted_closing_price)
+#                     decrypted_opening_price = float(decrypted_opening_price)
+#                 except ValueError as e:
+#                     logger.error("Failed to convert decrypted string to float: %s", str(e))
+#                     raise ClientRegistrationException(f"Invalid data format: {str(e)}")
+#
+#                 decrypted_stock_data = StockData(
+#                     date=decrypted_date,
+#                     closing_price=decrypted_closing_price,
+#                     opening_price=decrypted_opening_price
+#                 )
+#
+#                 decrypted_data_list.append(decrypted_stock_data)
+#
+#             decrypted_data[ticker] = decrypted_data_list
+#
+#         return decrypted_data
+#     except requests.exceptions.HTTPError as http_err:
+#         logger.error("HTTP error occurred: %s", str(http_err))
+#         raise ClientRegistrationException(f"HTTP error occurred: {str(http_err)}")
+#     except requests.RequestException as e:
+#         logger.error("Request failed: %s", str(e))
+#         raise ClientRegistrationException(f"Request failed: {str(e)}")
 
-        client_encryptor = Encryptor(client.encryption_key)
 
-        # Instantiate TickerData from the response JSON
-        ticker_data = TickerData(**data)
-
-        decrypted_data = {}
-
-        for ticker, encrypted_stock_data in ticker_data.stock_data.items():
-            decrypted_data_list = []
-
-            #logger.debug("Received encrypted training data for client %s: %s", client.client_id, encrypted_stock_data)
-
-            for price_data in encrypted_stock_data:
-                #logger.debug("Received encrypted price_data in training data: %s", price_data)
-                decrypted_date = client_encryptor.decrypt(price_data.encrypted_date)
-                decrypted_closing_price = client_encryptor.decrypt(price_data.encrypted_closing_price)
-                decrypted_opening_price = client_encryptor.decrypt(price_data.encrypted_opening_price)
-
-                try:
-                    decrypted_closing_price = float(decrypted_closing_price)
-                    decrypted_opening_price = float(decrypted_opening_price)
-                except ValueError as e:
-                    logger.error("Failed to convert decrypted string to float: %s", str(e))
-                    raise ClientRegistrationException(f"Invalid data format: {str(e)}")
-
-                decrypted_stock_data = StockData(
-                    date=decrypted_date,
-                    closing_price=decrypted_closing_price,
-                    opening_price=decrypted_opening_price
-                )
-
-                decrypted_data_list.append(decrypted_stock_data)
-
-            decrypted_data[ticker] = decrypted_data_list
-
-        return decrypted_data
-    except requests.exceptions.HTTPError as http_err:
-        logger.error("HTTP error occurred: %s", str(http_err))
-        raise ClientRegistrationException(f"HTTP error occurred: {str(http_err)}")
-    except requests.RequestException as e:
-        logger.error("Request failed: %s", str(e))
-        raise ClientRegistrationException(f"Request failed: {str(e)}")
-
-
-def _wait_for_training_data_ready(hostname: str, port: int):
-    url = f"{hostname}{port}/training-data/status"
-    while True:
-        try:
-            response = requests.get(url)
-            response.raise_for_status()
-            if response.json().get("status"):
-                break
-        except requests.RequestException as e:
-            # Log the exception if needed
-            pass
-        time.sleep(1)
+# def _wait_for_training_data_ready(hostname: str, port: int):
+#     url = f"{hostname}{port}/training-data/status"
+#     while True:
+#         try:
+#             response = requests.get(url)
+#             response.raise_for_status()
+#             if response.json().get("status"):
+#                 break
+#         except requests.RequestException as e:
+#             # Log the exception if needed
+#             pass
+#         time.sleep(1)
 
 
 def main():
@@ -164,31 +165,31 @@ def main():
         create_client_container(fl_client)
         fl_clients.append(fl_client)
 
-    _wait_for_training_data_ready(distribution_server_hostname, distribution_server_port)
-
-    for client in fl_clients:
-        training_data_for_client = _get_training_data_for_client(client, distribution_server_hostname,
-                                                                 distribution_server_port)
-
-        if len(training_data_for_client) == 0:
-            logger.error("Received training data for client [%s] is empty!", client.client_id)
-        else:
-            for ticker, stockdata in training_data_for_client.items():
-                stockdata_amount = len(stockdata)
-                first_date = stockdata[0].date
-                last_date = stockdata[stockdata_amount-1].date
-
-                logger.debug("Received training data for client [%s; %s]: {%s}: count=%d, first_date=%s, last_date=%s",
-                             client.client_id, client.client_type, ticker, stockdata_amount, first_date, last_date)
-
-        client.process_training_data(training_data_for_client)
-
-    for i in range(centralized_ml_clients_amount):
-        centralized_ml_client = CentralizedMLClient()
-        client_id = _register_client_at_server(centralized_ml_client, distribution_server_hostname,
-                                               distribution_server_port)
-        centralized_ml_client.client_id = client_id
-        create_client_container(centralized_ml_client)
+    # _wait_for_training_data_ready(distribution_server_hostname, distribution_server_port)
+    #
+    # for client in fl_clients:
+    #     training_data_for_client = _get_training_data_for_client(client, distribution_server_hostname,
+    #                                                              distribution_server_port)
+    #
+    #     if len(training_data_for_client) == 0:
+    #         logger.error("Received training data for client [%s] is empty!", client.client_id)
+    #     else:
+    #         for ticker, stockdata in training_data_for_client.items():
+    #             stockdata_amount = len(stockdata)
+    #             first_date = stockdata[0].date
+    #             last_date = stockdata[stockdata_amount-1].date
+    #
+    #             logger.debug("Received training data for client [%s; %s]: {%s}: count=%d, first_date=%s, last_date=%s",
+    #                          client.client_id, client.client_type, ticker, stockdata_amount, first_date, last_date)
+    #
+    #     client.process_training_data(training_data_for_client)
+    #
+    # for i in range(centralized_ml_clients_amount):
+    #     centralized_ml_client = CentralizedMLClient()
+    #     client_id = _register_client_at_server(centralized_ml_client, distribution_server_hostname,
+    #                                            distribution_server_port)
+    #     centralized_ml_client.client_id = client_id
+    #     create_client_container(centralized_ml_client)
 
 
 if __name__ == '__main__':

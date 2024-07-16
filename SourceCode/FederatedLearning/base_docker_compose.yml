@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  datadistributionserver:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.DataDistributionServer
+    container_name: datadistributionserver
+    ports:
+      - 8000:8000
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/" ]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  aggregationserver:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.AggregationServer
+    container_name: aggregationserver
+    ports:
+      - 8080:8080
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/" ]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  scrapercoordinator:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.ScraperCoordinator
+    container_name: scrapercoordinator
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
+

@@ -6,3 +6,6 @@ sometimes depending on stock exchange, data can be unevenly distributed. For exa
 => leads to one missing datapoint from the NYSE => clients that train on HK have one datapoint more 
 
 extra container for clients gets spawned and runs because in docker compose it builds and runs instantly
+
+clientcoordinator only spawns containers for clients, but executing client still happens in clientcoordinator container
+logic needs to be: cliencoordinator spawns containers and containers run by themselves

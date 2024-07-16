@@ -7,9 +7,9 @@ services:
       dockerfile: docker/Dockerfile.DataDistributionServer
     container_name: datadistributionserver
     ports:
-      - 8000:8000
+    - 8000:8000
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8000/" ]
+      test: [CMD, curl, -f, http://localhost:8000/]
       interval: 5s
       timeout: 3s
       retries: 3
@@ -20,9 +20,9 @@ services:
       dockerfile: docker/Dockerfile.AggregationServer
     container_name: aggregationserver
     ports:
-      - 8080:8080
+    - 8080:8080
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8080/" ]
+      test: [CMD, curl, -f, http://localhost:8080/]
       interval: 5s
       timeout: 3s
       retries: 3
@@ -36,26 +36,51 @@ services:
       datadistributionserver:
         condition: service_healthy
 
-  clientcoordinator:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.ClientCoordinator
-    container_name: clientcoordinator
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-
-  flclient:
+  flclient_1:
     build:
       context: .
       dockerfile: docker/Dockerfile.FLClient
     image: flclient_image:latest
-
-  centralizedmlclient:
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
+  flclient_2:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.FLClient
+    image: flclient_image:latest
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
+  flclient_3:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.FLClient
+    image: flclient_image:latest
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
+  flclient_4:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.FLClient
+    image: flclient_image:latest
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
+  flclient_5:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.FLClient
+    image: flclient_image:latest
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
+  centralized_ml_client_1:
     build:
       context: .
       dockerfile: docker/Dockerfile.CentralizedMLClient
     image: centralizedmlclient_image:latest
-
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
