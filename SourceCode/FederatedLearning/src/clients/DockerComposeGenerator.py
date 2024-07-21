@@ -1,36 +1,45 @@
+import logging
 import os
 from ruamel.yaml import YAML
 from src.environment_configuration.ClientConfigurationParser import ClientConfigurationParser
+import src.logging_config
+
+src.logging_config.setup_logging()
+logger = logging.getLogger('DockerComposeGenerator')
+
 
 class DockerComposeGenerator:
-    def __init__(self, output_dir):
-        self.output_dir = output_dir
+    def __init__(self, target_directory):
+        self.target_directory = target_directory
         self.fl_client_amount, self.centralized_ml_amount = self.get_client_count()
-        print(f"FL Clients: {self.fl_client_amount}, Centralized ML Clients: {self.centralized_ml_amount}")
+        logger.debug("FL Clients: %s, Centralized ML Clients: %s", self.fl_client_amount, self.centralized_ml_amount)
 
     def get_client_count(self):
         client_config_parser = ClientConfigurationParser()
         return client_config_parser.get_client_configuration()
 
     def load_existing_docker_compose(self):
-        docker_compose_path = os.path.join(self.output_dir, 'base_docker_compose.yml')
+        docker_compose_path = os.path.join(self.target_directory, 'base_docker_compose.yml')
+
         if os.path.exists(docker_compose_path):
             yaml = YAML()
             with open(docker_compose_path, 'r') as file:
                 return yaml.load(file)
+
         return {'version': '3.8', 'services': {}}
 
     def save_docker_compose(self, docker_compose):
-        output_file_path = os.path.join(self.output_dir, 'docker-compose.yml')
-        print(f"Writing docker-compose.yml to {output_file_path}")
+        output_file_path = os.path.join(self.target_directory, 'docker-compose.yml')
+        logger.debug("Writing docker-compose.yml to %s", output_file_path)
+
         try:
             yaml = YAML()
             yaml.default_flow_style = False
             with open(output_file_path, 'w') as file:
                 yaml.dump(docker_compose, file)
-            print("docker-compose.yml file generated successfully.")
         except Exception as e:
-            print(f"Failed to write docker-compose.yml: {e}")
+            logger.error("Failed to write docker-compose.yml file: %s", e)
+            raise e
 
     def generate_docker_compose(self):
         docker_compose = self.load_existing_docker_compose()
@@ -67,8 +76,8 @@ class DockerComposeGenerator:
 
         self.save_docker_compose(docker_compose)
 
+
 if __name__ == "__main__":
-    # Set the output directory to the path where you want to save docker-compose.yml
-    output_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-    generator = DockerComposeGenerator(output_dir)
+    target_directory = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    generator = DockerComposeGenerator(target_directory)
     generator.generate_docker_compose()

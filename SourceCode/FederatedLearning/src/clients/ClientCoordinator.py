@@ -49,37 +49,37 @@ def create_client_container(client: TrainingClient):
                 container_name)
 
 
-def _register_client_at_server(client_to_register: TrainingClient, hostname: str, port: int) -> str:
-    try:
-        payload = RegisterClientRequest(client_type=client_to_register.client_type,
-                                        client_encryption_key=client_to_register.encryption_key).dict()
-
-        logger.debug("EClientType of client_to_register: %s", client_to_register.client_type)
-
-        registration_response = requests.post(
-            f"{hostname}{port}/registerClient",
-            json=payload
-        )
-
-        registration_response.raise_for_status()
-
-        if registration_response.status_code == 200:
-            data = registration_response.json()
-            client_id = data.get("clientID")
-            logger.info("Client %s with clientID %s registered successfully!", client_to_register.client_type,
-                        client_id)
-            return client_id
-        else:
-            logger.error("Failed to register client with EClientType %s. Status code: %s, Response: %s",
-                         client_to_register.client_type, registration_response.status_code, registration_response.text)
-            raise ClientRegistrationException(
-                f"Failed to register client with EClientType {client_to_register.client_type}. Response: {registration_response.text}")
-    except requests.exceptions.HTTPError as http_err:
-        logger.error("HTTP error occurred: %s", str(http_err))
-        raise ClientRegistrationException(f"HTTP error occurred: {str(http_err)}")
-    except requests.RequestException as e:
-        logger.error("Request failed: %s", str(e))
-        raise ClientRegistrationException(f"Request failed: {str(e)}")
+# def _register_client_at_server(client_to_register: TrainingClient, hostname: str, port: int) -> str:
+#     try:
+#         payload = RegisterClientRequest(client_type=client_to_register.client_type,
+#                                         client_encryption_key=client_to_register.encryption_key).dict()
+#
+#         logger.debug("EClientType of client_to_register: %s", client_to_register.client_type)
+#
+#         registration_response = requests.post(
+#             f"{hostname}{port}/registerClient",
+#             json=payload
+#         )
+#
+#         registration_response.raise_for_status()
+#
+#         if registration_response.status_code == 200:
+#             data = registration_response.json()
+#             client_id = data.get("clientID")
+#             logger.info("Client %s with clientID %s registered successfully!", client_to_register.client_type,
+#                         client_id)
+#             return client_id
+#         else:
+#             logger.error("Failed to register client with EClientType %s. Status code: %s, Response: %s",
+#                          client_to_register.client_type, registration_response.status_code, registration_response.text)
+#             raise ClientRegistrationException(
+#                 f"Failed to register client with EClientType {client_to_register.client_type}. Response: {registration_response.text}")
+#     except requests.exceptions.HTTPError as http_err:
+#         logger.error("HTTP error occurred: %s", str(http_err))
+#         raise ClientRegistrationException(f"HTTP error occurred: {str(http_err)}")
+#     except requests.RequestException as e:
+#         logger.error("Request failed: %s", str(e))
+#         raise ClientRegistrationException(f"Request failed: {str(e)}")
 
 
 # def _get_training_data_for_client(client: TrainingClient, hostname: str, port: int) -> Dict[

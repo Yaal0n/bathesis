@@ -52,30 +52,6 @@ services:
     depends_on:
       datadistributionserver:
         condition: service_healthy
-  flclient_3:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_4:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_5:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
   centralized_ml_client_1:
     build:
       context: .

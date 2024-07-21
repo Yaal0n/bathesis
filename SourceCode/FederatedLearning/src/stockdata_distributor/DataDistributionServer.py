@@ -19,12 +19,6 @@ data_first_time_ready = True
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '../encryptionKey.env'))
 
-# # Initialize Encryptor with a generated key
-# key = os.getenv('FERNET_KEY')
-# if not key:
-#     raise ValueError("FERNET_KEY environment variable is not set")
-# encryptor = Encryptor(key)
-
 config_parser = DistributionServerConfigurationParser()
 scraper_encryption_key, client_encryption_key = config_parser.get_encryption_key()
 
@@ -58,7 +52,7 @@ async def read_root():
     return HTMLResponse(content=html_content)
 
 
-@app.post("/insertData", status_code=201)
+@app.post("/tickerdata", status_code=201)
 async def insert_data(ticker_data: TickerData):
     try:
         for ticker, encrypted_stock_data in ticker_data.stock_data.items():
@@ -71,10 +65,16 @@ async def insert_data(ticker_data: TickerData):
                 decrypted_date = scraper_encryptor.decrypt(price_data.encrypted_date)
                 decrypted_closing_price = scraper_encryptor.decrypt(price_data.encrypted_closing_price)
                 decrypted_opening_price = scraper_encryptor.decrypt(price_data.encrypted_opening_price)
+                decrypted_highest_price = scraper_encryptor.decrypt(price_data.encrypted_highest_price)
+                decrypted_lowest_price = scraper_encryptor.decrypt(price_data.encrypted_lowest_price)
+                decrypted_volume = scraper_encryptor.decrypt(price_data.encrypted_volume)
 
                 try:
                     decrypted_closing_price = float(decrypted_closing_price)
                     decrypted_opening_price = float(decrypted_opening_price)
+                    decrypted_highest_price = float(decrypted_highest_price)
+                    decrypted_lowest_price = float(decrypted_lowest_price)
+                    decrypted_volume = float(decrypted_volume)
                 except ValueError as e:
                     logger.error("Failed to convert decrypted string to float: %s", str(e))
                     raise HTTPException(status_code=400, detail="Invalid data format")
@@ -82,7 +82,10 @@ async def insert_data(ticker_data: TickerData):
                 decrypted_stock_data = StockData(
                     date=decrypted_date,
                     closing_price=decrypted_closing_price,
-                    opening_price=decrypted_opening_price
+                    opening_price=decrypted_opening_price,
+                    highest_price=decrypted_highest_price,
+                    lowest_price=decrypted_lowest_price,
+                    volume=decrypted_volume
                 )
 
                 decrypted_data_list.append(decrypted_stock_data)
@@ -100,7 +103,7 @@ async def insert_data(ticker_data: TickerData):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/registerClient", status_code=200)
+@app.post("/clients", status_code=200)
 async def register_client(client_request: RegisterClientRequest):
     try:
         client_id = data_manager.register_client(client_request.client_type, client_request.client_encryption_key)
@@ -126,7 +129,7 @@ async def check_ready():
     return {"status": tickers_received == tickers_needed}
 
 
-@app.get("/{client_id}/getTrainingData", response_model=TickerData)
+@app.get("/training-data/{client_id}", response_model=TickerData)
 async def get_stock_data(client_id: str):
     try:
         ticker_data_for_client = data_manager.get_ticker_data_for_client(client_id)
@@ -144,12 +147,18 @@ async def get_stock_data(client_id: str):
             encrypted_date = client_encryptor.encrypt(price_data.date)
             encrypted_closing_price = client_encryptor.encrypt(str(price_data.closing_price))
             encrypted_opening_price = client_encryptor.encrypt(str(price_data.opening_price))
+            encrypted_highest_price = client_encryptor.encrypt(str(price_data.highest_price))
+            encrypted_lowest_price = client_encryptor.encrypt(str(price_data.lowest_price))
+            encrypted_volume = client_encryptor.encrypt(str(price_data.volume))
 
             encrypted_stock_data.append(
                 EncryptedStockData(
                     encrypted_date=encrypted_date,
                     encrypted_closing_price=encrypted_closing_price,
-                    encrypted_opening_price=encrypted_opening_price
+                    encrypted_opening_price=encrypted_opening_price,
+                    encrypted_highest_price=encrypted_highest_price,
+                    encrypted_lowest_price=encrypted_lowest_price,
+                    encrypted_volume=encrypted_volume
                 )
             )
         logger.debug("Encrypted stock data for ticker %s: %s", ticker, encrypted_stock_data)

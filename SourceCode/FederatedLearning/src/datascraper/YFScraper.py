@@ -49,7 +49,11 @@ class YFScraper(Scraper):
                 stock_data = StockData(
                     date=attribute['formatted_date'],
                     closing_price=attribute['close'],
-                    opening_price=attribute['open']
+                    opening_price=attribute['open'],
+                    highest_price=attribute['high'],
+                    lowest_price=attribute['low'],
+                    volume=attribute['volume'],
+
                 )
                 stock_data_list.append(stock_data)
                 logger.debug("Created StockData object for %s on %s: %s", ticker, attribute['formatted_date'],

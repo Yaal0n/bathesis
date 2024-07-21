@@ -34,41 +34,6 @@ class DataSender:
         self.encryptor = Encryptor(encryption_key)
         logger.info("DataSender initialized with hostname %s and port %s", hostname, port)
 
-    # def send_to_distribution_server(self, total_stock_data: dict[str, List[StockData]]):
-    #     """
-    #     Encrypst stock data and sends it to the distribution server for each ticker.
-    #
-    #     Args:
-    #         total_stock_data (dict[str, List[StockData]]): A dictionary where the keys are ticker symbols
-    #                                                        and the values are lists of StockData objects.
-    #
-    #     Raises:
-    #         StockDataInsertionException: If the data insertion fails for any ticker.
-    #     """
-    #     for ticker in total_stock_data:
-    #         logger.debug("Stockdata for ticker %s: %s", ticker, total_stock_data[ticker])
-    #         encrypted_stock_data = []
-    #
-    #         for price_data in total_stock_data[ticker]:
-    #             price_data_json = price_data.json()
-    #             encrypted_price_data = self.encryptor.encrypt(price_data_json.encode())
-    #             encrypted_stock_data.append(encrypted_price_data.decode())
-    #
-    #         logger.debug("Encrypted stock data for ticker %s: %s", ticker, str(encrypted_stock_data))
-    #
-    #         response = requests.post(
-    #             f"{self.hostname}{self.port}/{ticker}/insertData",
-    #             json=encrypted_stock_data
-    #         )
-    #
-    #         if response.status_code == 201:
-    #             logger.info("Stock data sent successfully for ticker %s. Response: %s", ticker, response.text)
-    #         else:
-    #             logger.error("Failed to insert data for ticker %s. Status code: %s, Response: %s", ticker,
-    #                          response.status_code, response.text)
-    #             raise StockDataInsertionException(
-    #                 f"Failed to insert data for ticker {ticker}. Response: {response.text}")
-
     def send_to_distribution_server(self, total_stock_data: Dict[str, List[StockData]]):
         """
         Encrypts stock data and sends it to the distribution server for each ticker.
@@ -90,12 +55,18 @@ class DataSender:
                 encrypted_date = self.encryptor.encrypt(price_data.date)
                 encrypted_closing_price = self.encryptor.encrypt(str(price_data.closing_price))
                 encrypted_opening_price = self.encryptor.encrypt(str(price_data.opening_price))
+                encrypted_highest_price = self.encryptor.encrypt(str(price_data.highest_price))
+                encrypted_lowest_price = self.encryptor.encrypt(str(price_data.lowest_price))
+                encrypted_volume = self.encryptor.encrypt(str(price_data.volume))
 
                 encrypted_stock_data.append(
                     EncryptedStockData(
                         encrypted_date=encrypted_date,
                         encrypted_closing_price=encrypted_closing_price,
-                        encrypted_opening_price=encrypted_opening_price
+                        encrypted_opening_price=encrypted_opening_price,
+                        encrypted_highest_price=encrypted_highest_price,
+                        encrypted_lowest_price=encrypted_lowest_price,
+                        encrypted_volume=encrypted_volume
                     )
                 )
 
@@ -104,7 +75,7 @@ class DataSender:
 
         ticker_data = TickerData(stock_data=encrypted_data)
         response = requests.post(
-            f"{self.hostname}{self.port}/insertData",
+            f"{self.hostname}{self.port}/tickerdata",
             json=ticker_data.dict()
         )
 

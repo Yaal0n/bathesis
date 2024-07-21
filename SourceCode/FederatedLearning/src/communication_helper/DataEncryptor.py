@@ -1,3 +1,5 @@
+import pickle
+
 from cryptography.fernet import Fernet
 
 
@@ -42,3 +44,9 @@ class Encryptor:
         """
         decrypted_data = self.cipher.decrypt(encrypted_data.encode())
         return decrypted_data.decode()
+
+    def serialize_model_weights(self, model_weights):
+        return pickle.dumps(model_weights)
+
+    def deserialize_model_weights(self, serialized_weights):
+        return pickle.loads(serialized_weights)

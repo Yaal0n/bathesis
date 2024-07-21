@@ -23,15 +23,18 @@ class TrainingClient(ABC):
         self.client_type = client_type
         self.encryption_key = Fernet.generate_key().decode('utf-8')
 
-    def register_at_server(self,  hostname, port) -> str:
+    def register_at_server(self, hostname, port) -> str:
         try:
             payload = RegisterClientRequest(client_type=self.client_type,
                                             client_encryption_key=self.encryption_key).dict()
 
+            if self.client_id:
+                payload['client_id'] = self.client_id
+
             logger.debug("EClientType of client_to_register: %s", self.client_type)
 
             registration_response = requests.post(
-                f"{hostname}{port}/registerClient",
+                f"{hostname}{port}/clients",
                 json=payload
             )
 
@@ -40,8 +43,7 @@ class TrainingClient(ABC):
             if registration_response.status_code == 200:
                 data = registration_response.json()
                 client_id = data.get("clientID")
-                logger.info("Client %s with clientID %s registered successfully!", self.client_type,
-                            client_id)
+                logger.info("Client [%s, %s] registered successfully at %s%s", client_id, self.client_type, hostname, port)
                 return client_id
             else:
                 logger.error("Failed to register client with EClientType %s. Status code: %s, Response: %s",
@@ -55,34 +57,38 @@ class TrainingClient(ABC):
             logger.error("Request failed: %s", str(e))
             raise ClientRegistrationException(f"Request failed: {str(e)}")
 
-    def get_training_data_from_server(self, hostname, port) -> Dict[
-        str, List[StockData]]:  # TODO change exceptions
+    def get_training_data_from_server(self, hostname, port) -> Dict[str, List[StockData]]:  # TODO change exceptions
         try:
-            response = requests.get(f"{hostname}{port}/{self.client_id}/getTrainingData")
+            response = requests.get(f"{hostname}{port}/training-data/{self.client_id}")
             response.raise_for_status()
-            data = response.json()
+            received_data = response.json()
 
             client_encryptor = Encryptor(self.encryption_key)
 
-            # Instantiate TickerData from the response JSON
-            ticker_data = TickerData(**data)
+            ticker_data = TickerData(**received_data)
 
-            decrypted_data = {}
+            decrypted_ticker_data = {}
 
             for ticker, encrypted_stock_data in ticker_data.stock_data.items():
-                decrypted_data_list = []
+                decrypted_stockdata_list = []
 
-                # logger.debug("Received encrypted training data for client %s: %s", client.client_id, encrypted_stock_data)
+                #logger.debug("Received encrypted training data for client %s: %s", self.client_id, encrypted_stock_data)
 
                 for price_data in encrypted_stock_data:
                     # logger.debug("Received encrypted price_data in training data: %s", price_data)
                     decrypted_date = client_encryptor.decrypt(price_data.encrypted_date)
                     decrypted_closing_price = client_encryptor.decrypt(price_data.encrypted_closing_price)
                     decrypted_opening_price = client_encryptor.decrypt(price_data.encrypted_opening_price)
+                    decrypted_highest_price = client_encryptor.decrypt(price_data.encrypted_highest_price)
+                    decrypted_lowest_price = client_encryptor.decrypt(price_data.encrypted_lowest_price)
+                    decrypted_volume = client_encryptor.decrypt(price_data.encrypted_volume)
 
                     try:
                         decrypted_closing_price = float(decrypted_closing_price)
                         decrypted_opening_price = float(decrypted_opening_price)
+                        decrypted_highest_price = float(decrypted_highest_price)
+                        decrypted_lowest_price = float(decrypted_lowest_price)
+                        decrypted_volume = float(decrypted_volume)
                     except ValueError as e:
                         logger.error("Failed to convert decrypted string to float: %s", str(e))
                         raise ClientRegistrationException(f"Invalid data format: {str(e)}")
@@ -90,17 +96,20 @@ class TrainingClient(ABC):
                     decrypted_stock_data = StockData(
                         date=decrypted_date,
                         closing_price=decrypted_closing_price,
-                        opening_price=decrypted_opening_price
+                        opening_price=decrypted_opening_price,
+                        highest_price=decrypted_highest_price,
+                        lowest_price=decrypted_lowest_price,
+                        volume=decrypted_volume
                     )
 
-                    decrypted_data_list.append(decrypted_stock_data)
+                    decrypted_stockdata_list.append(decrypted_stock_data)
 
-                decrypted_data[ticker] = decrypted_data_list
+                decrypted_ticker_data[ticker] = decrypted_stockdata_list
 
-                if len(decrypted_data) == 0:
+                if len(decrypted_ticker_data) == 0:
                     logger.error("Received training data for client [%s] is empty!", self.client_id)
                 else:
-                    for ticker, stockdata in decrypted_data.items():
+                    for ticker, stockdata in decrypted_ticker_data.items():
                         stockdata_amount = len(stockdata)
                         first_date = stockdata[0].date
                         last_date = stockdata[stockdata_amount - 1].date
@@ -109,16 +118,19 @@ class TrainingClient(ABC):
                             "Received training data for client [%s; %s]: {%s}: count=%d, first_date=%s, last_date=%s",
                             self.client_id, self.client_type, ticker, stockdata_amount, first_date, last_date)
 
-            return decrypted_data
+            return decrypted_ticker_data
         except requests.exceptions.HTTPError as http_err:
-            logger.error("HTTP error occurred: %s", str(http_err))
-            raise ClientRegistrationException(f"HTTP error occurred: {str(http_err)}")
+            logger.error("HTTP error occurred while getting training data from server for Client [%s, %s]: %s",
+                         self.client_id, self.client_type, str(http_err))
+            raise ClientRegistrationException(
+                f"HTTP error occurred while getting training data from server for Client [{self.client_id}, {self.client_type}]: {str(http_err)}")
         except requests.RequestException as e:
-            logger.error("Request failed: %s", str(e))
-            raise ClientRegistrationException(f"Request failed: {str(e)}")
+            logger.error("Request failed while getting training data from server for Client [%s, %s]: %s",
+                         self.client_id, self.client_type, str(e))
+            raise ClientRegistrationException(
+                f"Request failed while getting training data from server for Client [{self.client_id}, {self.client_type}]: {str(e)}")
 
-    @staticmethod
-    def wait_for_training_data_ready(hostname: str, port: int):
+    def wait_for_training_data_ready(self, hostname: str, port: int):
         url = f"{hostname}{port}/training-data/status"
         while True:
             try:
@@ -127,24 +139,13 @@ class TrainingClient(ABC):
                 if response.json().get("status"):
                     break
             except requests.RequestException as e:
-                # Log the exception if needed
+                logger.error("Error occured while waiting for training data from server, Client[%s, %s]: %s",
+                             self.client_id, self.client_type, str(e))
                 pass
             time.sleep(1)
 
     @abstractmethod
-    def _initialize_local_database(self):
-        pass
-
-    @abstractmethod
-    def _preprocess_training_data(self):
-        pass
-
-    @abstractmethod
     def _train_model(self):
-        pass
-
-    @abstractmethod
-    def _send_training_data(self):
         pass
 
     def set_client_id(self, client_id):

@@ -5,10 +5,10 @@ FROM python:3.12
 WORKDIR /distributionserver
 
 # Copy the requirements.txt file into the container
-COPY requirements.txt .
+COPY requirements/datadistributionserver_requirements.txt .
 
 # Install the required Python packages
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r datadistributionserver_requirements.txt
 
 # Copy the entire project into the container
 COPY . .

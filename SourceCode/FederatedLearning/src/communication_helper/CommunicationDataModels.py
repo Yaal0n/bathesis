@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from src.communication_helper import EClientType
 
@@ -16,6 +16,9 @@ class StockData(BaseModel):
     date: str
     closing_price: float
     opening_price: float
+    highest_price: float
+    lowest_price: float
+    volume: float
 
 
 class EncryptedStockData(BaseModel):
@@ -30,11 +33,15 @@ class EncryptedStockData(BaseModel):
     encrypted_date: str
     encrypted_closing_price: str
     encrypted_opening_price: str
+    encrypted_highest_price: str
+    encrypted_lowest_price: str
+    encrypted_volume: str
 
 
 class RegisterClientRequest(BaseModel):
     client_type: EClientType
     client_encryption_key: str
+    client_id: Optional[str] = None
 
     class Config:
         arbitrary_types_allowed = True
@@ -42,3 +49,8 @@ class RegisterClientRequest(BaseModel):
 
 class TickerData(BaseModel):
     stock_data: Dict[str, List[EncryptedStockData]]
+
+
+class ModelWeightsUpdate(BaseModel):
+    client_id: str
+    weights: str

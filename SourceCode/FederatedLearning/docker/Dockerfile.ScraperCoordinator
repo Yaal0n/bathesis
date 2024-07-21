@@ -5,10 +5,12 @@ FROM python:3.12-slim
 WORKDIR /scrapercoordinator
 
 # Copy the requirements.txt file into the container
-COPY requirements.txt .
+COPY requirements/scrapercoordinator_requirements.txt .
+
+
 
 # Install the required Python packages
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r scrapercoordinator_requirements.txt
 
 # Copy the entire project into the container
 # Copy the entire project into the container

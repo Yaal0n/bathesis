@@ -74,7 +74,7 @@ class DistributionServerDataManager:
             tickers = list(self.all_stocks.keys())
 
             for i in range(amount_tickers):
-                self.client_to_data_mapping[i][tickers[i]] = self.all_stocks[tickers[i]]
+                self.client_to_data_mapping[client_ids[i]][tickers[i]] = self.all_stocks[tickers[i]]
             # Distribute tickers to clients using round-robin
             # for ticker_index, ticker in enumerate(tickers):
             #     client_id = client_ids[ticker_index % len(client_ids)]
