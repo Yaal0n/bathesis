@@ -50,7 +50,15 @@ class RegisterClientRequest(BaseModel):
 class TickerData(BaseModel):
     stock_data: Dict[str, List[EncryptedStockData]]
 
-
 class ModelWeightsUpdate(BaseModel):
     client_id: str
     weights: str
+
+class ModelPerformance(BaseModel):
+    ticker: str
+    metrics: list
+
+class PlotData(BaseModel):
+    client_id: str
+    ticker: str
+    image: str

@@ -15,8 +15,5 @@ class CentralizedMLClient(TrainingClient):
     def _train_model(self):
         pass
 
-    def _send_training_data(self):
-        pass
-
     def process_training_data(self):
         pass

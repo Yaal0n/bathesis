@@ -1,4 +1,8 @@
-from typing import List, Dict
+import base64
+from io import BytesIO
+from typing import List, Dict, Any
+
+from matplotlib import pyplot as plt
 
 from src.exceptions.ClientRegistrationException import ClientRegistrationException
 from src.ml_models.LSTMModel import LSTMModel
@@ -8,12 +12,16 @@ import logging
 src.logging_config.setup_logging()
 logger = logging.getLogger('ModelManager')
 
+
 class ModelManager:
     def __init__(self, input_size: int, hidden_size: int, num_layers: int, output_size: int):
         self.global_model = LSTMModel(input_size, hidden_size, num_layers, output_size)
         self.clients = {}
         self.client_encryption_keys: Dict[str, str] = {}
         self.client_model_weights = {}
+        self.client_performances = {}
+        self.performance_plots = {}
+        self.evaluation_metrics = {}
 
     def register_client(self, client_id: str, encryption_key: str):
         self.clients[client_id] = []
@@ -48,6 +56,28 @@ class ModelManager:
             logger.info("All clients have sent their model weights. Starting model averaging.")
             self.perform_aggregation()
 
+    def store_evaluation_plot(self, client_id: str, ticker: str, image_base64: str):
+        if client_id not in self.performance_plots:
+            self.performance_plots[client_id] = {}
+        self.performance_plots[client_id][ticker] = image_base64
+
+    def get_evaluation_plot(self, client_id: str, ticker: str) -> str:
+        if client_id in self.performance_plots and ticker in self.performance_plots[client_id]:
+            return self.performance_plots[client_id][ticker]
+        else:
+            raise ValueError("Performance plot not found for the given client_id and ticker")
+
+
+    def save_evaluation_metrics(self, client_id: str, ticker: str, metrics: Dict[str, float]):
+        if client_id not in self.evaluation_metrics:
+            self.evaluation_metrics[client_id] = {}
+        self.evaluation_metrics[client_id][ticker] = metrics
+
+    def get_metrics_table(self, client_id: str) -> Dict[str, Any]:
+        if client_id not in self.evaluation_metrics:
+            raise ValueError("No metrics found for the given client_id")
+
+        return self.evaluation_metrics[client_id]
 
     def perform_aggregation(self):
         logger.debug("Performing aggregation")

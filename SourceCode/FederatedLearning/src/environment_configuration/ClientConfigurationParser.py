@@ -28,12 +28,6 @@ class ClientConfigurationParser(StartConfigurationParser):
 
         return encryption_key
 
-    def get_client_configuration(self):
-        fl_clients_amount = self.config_parser.get("ClientConfiguration", "FLClientsAmount")
-        centralized_ml_clients_amount = self.config_parser.get("ClientConfiguration", "CentralizedMLClientsAmount")
-
-        return int(fl_clients_amount), int(centralized_ml_clients_amount)
-
     def get_aggregation_server_host_name(self):
         return self.config_parser.get("AggregationServerDetails", "host")
 

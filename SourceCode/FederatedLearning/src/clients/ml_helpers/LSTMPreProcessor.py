@@ -7,7 +7,7 @@ from sklearn.preprocessing import MinMaxScaler
 
 class LSTMPreProcessor(PreProcessor):
     def __init__(self):
-        self.scaler = MinMaxScaler()
+        super().__init__()
 
     def preprocess_training_data(self, training_data: Dict[str, List[StockData]]):
         time_steps = 5

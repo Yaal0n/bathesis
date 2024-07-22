@@ -46,6 +46,14 @@ async def read_root():
         <body>
             <h1>Welcome to the Data Distribution Server</h1>
             <p>This is the homepage of the Data Distribution Server. Use the API endpoints to interact with the server.</p>
+            <h2>Available Endpoints:</h2>
+            <ul>
+                <li><strong>GET /</strong>: Welcome page with information about available endpoints.</li>
+                <li><strong>POST /tickerdata</strong>: Insert ticker data. Expects payload in the format of TickerData.</li>
+                <li><strong>POST /clients</strong>: Register a new client. Expects payload in the format of RegisterClientRequest.</li>
+                <li><strong>GET /training-data/status</strong>: Check if the training data is ready for all registered clients.</li>
+                <li><strong>GET /training-data/{client_id}</strong>: Get stock data for a specific client. Requires client ID as a path parameter.</li>
+            </ul>
         </body>
     </html>
     """
@@ -122,11 +130,13 @@ async def check_ready():
     tickers_needed = set(config_parser.get_tickers())
     tickers_received = set(data_manager.all_stocks)
 
-    if tickers_received == tickers_needed and data_first_time_ready:
+    fl_clients_amount, centralized_ml_clients_amount = config_parser.get_client_configuration()
+
+    if tickers_received == tickers_needed and data_first_time_ready and len(data_manager.clients) == fl_clients_amount:
         data_manager.initialize_client_to_data_mapping()
         data_first_time_ready = False
 
-    return {"status": tickers_received == tickers_needed}
+    return {"status": tickers_received == tickers_needed and len(data_manager.clients) == fl_clients_amount}
 
 
 @app.get("/training-data/{client_id}", response_model=TickerData)

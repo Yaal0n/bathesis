@@ -144,10 +144,6 @@ class TrainingClient(ABC):
                 pass
             time.sleep(1)
 
-    @abstractmethod
-    def _train_model(self):
-        pass
-
     def set_client_id(self, client_id):
         self.client_id = client_id
 
