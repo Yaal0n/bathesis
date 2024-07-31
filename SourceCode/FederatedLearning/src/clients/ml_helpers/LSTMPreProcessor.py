@@ -1,92 +1,88 @@
-from typing import Dict, List
+from typing import Dict, List, Tuple
+
+import pandas as pd
+
 from src.clients.ml_helpers.PreProcessor import PreProcessor
 from src.communication_helper.CommunicationDataModels import StockData
 import numpy as np
-from sklearn.preprocessing import MinMaxScaler
 
+import logging
+import src.logging_config
+
+src.logging_config.setup_logging()
+logger = logging.getLogger('LSTMPreProcessor')
 
 class LSTMPreProcessor(PreProcessor):
     def __init__(self):
         super().__init__()
 
-    def preprocess_training_data(self, training_data: Dict[str, List[StockData]]):
-        time_steps = 5
-        normalized_total_data = self._normalize_training_data(training_data)
-        training_data, testing_data = self._split_training_data(normalized_total_data)
-        lstm_training_set = {}
-        lstm_testing_set = {}
 
-        for ticker, stock_list in training_data.items():
-            X_train, y_train = self._create_lstm_dataset(stock_list, time_steps)
-            X_train = self._reshape_input(X_train)
-            lstm_training_set[ticker] = (X_train, y_train)
+    def preprocess_received_data(self, total_data: Dict[str, List[StockData]]) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+        normalized_training_set = self._normalize_data(total_data, True)
 
-        for ticker, stock_list in testing_data.items():
-            X_test, y_test = self._create_lstm_dataset(stock_list, time_steps)
-            X_test = self._reshape_input(X_test)
-            lstm_testing_set[ticker] = (X_test, y_test)
+        training_set = self._create_lstm_dataset(normalized_training_set)
 
-        return lstm_training_set, lstm_testing_set
+        # reshaped_training_data = self._reshape_input(training_set)
 
-    def _normalize_training_data(self, total_data: Dict[str, List[StockData]]) -> Dict[str, List[StockData]]:
-        for ticker, stock_list in total_data.items():
-            # Extract data to normalize
-            closing_prices = [stock.closing_price for stock in stock_list]
-            opening_prices = [stock.opening_price for stock in stock_list]
-            highest_prices = [stock.highest_price for stock in stock_list]
-            lowest_prices = [stock.lowest_price for stock in stock_list]
-            volumes = [stock.volume for stock in stock_list]
+        return training_set
 
-            # Combine data into a 2D array for scaling
-            data = list(zip(closing_prices, opening_prices, highest_prices, lowest_prices, volumes))
 
-            # Fit and transform the data
-            normalized_data = self.scaler.fit_transform(data)
+    def _create_lstm_dataset(self, stock_data: Dict[str, List[StockData]], time_steps: int = 5) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+        lstm_dataset = {}
 
-            # Update the StockData objects with normalized values
-            for i, stock in enumerate(stock_list):
-                stock.closing_price, stock.opening_price, stock.highest_price, stock.lowest_price, stock.volume = \
-                    normalized_data[i]
+        for ticker, stock_list in stock_data.items():
+            input_features = []
+            target_features = []
 
-        return total_data
+            # Convert stock_list to a NumPy array for easier slicing
+            stock_data_array = np.array([[s.closing_price, s.opening_price, s.highest_price, s.lowest_price, s.volume] for s in stock_list])
 
-    def _split_training_data(self, total_data: Dict[str, List[StockData]]):
-        training_data = {}
-        testing_data = {}
+            for i in range(time_steps, len(stock_data_array)):
+                input_features.append(stock_data_array[i-time_steps:i, :])
+                target_features.append(stock_data_array[i, :2])  # Assuming closing and opening prices are the targets
 
-        for ticker, stock_list in total_data.items():
-            # Sort the stock data by date
-            sorted_stock_list = sorted(stock_list, key=lambda x: x.date)
+            input_features = np.array(input_features)
+            target_features = np.array(target_features)
 
-            # Determine the split index for 65:35 ratio
-            split_index = int(len(sorted_stock_list) * 0.65)
+            lstm_dataset[ticker] = (input_features, target_features)
 
-            # Split the data into training and testing sets
-            train_data = sorted_stock_list[:split_index]
-            test_data = sorted_stock_list[split_index:]
+            logger.debug("Shape for ticker %s input_features: %s", ticker, input_features.shape)
 
-            # Store the split data in their respective dictionaries
-            training_data[ticker] = train_data
-            testing_data[ticker] = test_data
+        return lstm_dataset
 
-        return training_data, testing_data
+    def _normalize_data(self, data_to_normalize: Dict[str, List[StockData]], fit_scaler: bool) -> Dict[
+        str, List[StockData]]:
+        normalized_data = {}
 
-    def _create_lstm_dataset(self, stock_data: List[StockData], time_steps: int = 5):
-        X, y = [], []
+        for ticker, stock_list in data_to_normalize.items():
+            df = pd.DataFrame([{
+                'date': stock.date,
+                'closing_price': stock.closing_price,
+                'opening_price': stock.opening_price,
+                'highest_price': stock.highest_price,
+                'lowest_price': stock.lowest_price,
+                'volume': stock.volume
+            } for stock in stock_list])
 
-        for i in range(len(stock_data) - time_steps):
-            X.append([
-                [stock_data[j].closing_price, stock_data[j].opening_price, stock_data[j].highest_price,
-                 stock_data[j].lowest_price, stock_data[j].volume]
-                for j in range(i, i + time_steps)
-            ])
-            y.append([
-                stock_data[i + time_steps].closing_price,
-                stock_data[i + time_steps].opening_price
-            ])
+            values = df.drop(columns=['date']).values
 
-        return np.array(X), np.array(y)
+            if fit_scaler:
+                values = self.input_scaler.fit_transform(values)
+            else:
+                values = self.input_scaler.transform(values)
 
-    def _reshape_input(self, X: np.ndarray) -> np.ndarray:
-        # Reshape input to be [samples, time steps, features]
-        return X.reshape((X.shape[0], X.shape[1], X.shape[2]))
+            normalized_stock_list = []
+            for i in range(len(stock_list)):
+                normalized_stock = StockData(
+                    date=stock_list[i].date,
+                    closing_price=values[i, 0],
+                    opening_price=values[i, 1],
+                    highest_price=values[i, 2],
+                    lowest_price=values[i, 3],
+                    volume=values[i, 4]
+                )
+                normalized_stock_list.append(normalized_stock)
+
+            normalized_data[ticker] = normalized_stock_list
+
+        return normalized_data

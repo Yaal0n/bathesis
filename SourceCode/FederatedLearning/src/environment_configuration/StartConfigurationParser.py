@@ -67,6 +67,12 @@ class StartConfigurationParser(ABC):
 
         return distribution_server_port
 
+    def get_aggregation_server_host_name(self):
+        return self.config_parser.get("AggregationServerDetails", "host")
+
+    def get_aggregation_server_port(self):
+        return self.config_parser.get("AggregationServerDetails", "port")
+
     def get_tickers(self) -> List[str]:
         """
         Retrieves the list of stock tickers to scrape from the start configuration.
@@ -91,6 +97,26 @@ class StartConfigurationParser(ABC):
 
         return int(fl_clients_amount), int(centralized_ml_clients_amount)
 
+    def get_ml_modeltype(self):
+        return self.config_parser.get("ClientConfiguration", "ModelType")
+
+    def get_ml_input_size(self):
+        return int(self.config_parser.get("Hyperparameters", "input_size"))
+
+    def get_ml_hidden_size(self):
+        return int(self.config_parser.get("Hyperparameters", "hidden_size"))
+
+    def get_ml_num_layers(self):
+        return int(self.config_parser.get("Hyperparameters", "num_layers"))
+
+    def get_ml_output_size(self):
+        return int(self.config_parser.get("Hyperparameters", "output_size"))
+
+    def get_ml_learning_rate(self):
+        return float(self.config_parser.get("Hyperparameters", "learning_rate"))
+
+    def get_ml_epochs(self):
+        return int(self.config_parser.get("Hyperparameters", "epochs"))
     @abstractmethod
     def get_encryption_key(self):
         pass

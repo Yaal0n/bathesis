@@ -1,4 +1,6 @@
 import os
+
+import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
@@ -7,7 +9,7 @@ from dotenv import load_dotenv
 from src.communication_helper.DataEncryptor import Encryptor
 from .DistributionServerDataManager import DistributionServerDataManager
 from src.communication_helper.CommunicationDataModels import StockData, \
-    RegisterClientRequest, TickerData, EncryptedStockData
+    RegisterClientRequest, TickerData, EncryptedStockData, CentralizedMLData, ResponseModel
 import logging
 import src.logging_config
 
@@ -20,11 +22,13 @@ data_first_time_ready = True
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '../encryptionKey.env'))
 
 config_parser = DistributionServerConfigurationParser()
-scraper_encryption_key, client_encryption_key = config_parser.get_encryption_key()
+scraper_encryption_key, client_encryption_key, aggregation_encryption_key = config_parser.get_encryption_key()
 
 scraper_encryptor = Encryptor(scraper_encryption_key)
 
 data_manager = DistributionServerDataManager()
+
+aggregation_server_encryptor = Encryptor(aggregation_encryption_key)
 
 src.logging_config.setup_logging()
 logger = logging.getLogger('DataDistributionServer')
@@ -66,10 +70,10 @@ async def insert_data(ticker_data: TickerData):
         for ticker, encrypted_stock_data in ticker_data.stock_data.items():
             decrypted_data_list = []
 
-            logger.debug("Received encrypted data for ticker %s: %s", ticker, encrypted_stock_data)
+            # logger.debug("Received encrypted data for ticker %s: %s", ticker, encrypted_stock_data)
 
             for price_data in encrypted_stock_data:
-                logger.debug("Received encrypted price_data: %s", price_data)
+                # logger.debug("Received encrypted price_data: %s", price_data)
                 decrypted_date = scraper_encryptor.decrypt(price_data.encrypted_date)
                 decrypted_closing_price = scraper_encryptor.decrypt(price_data.encrypted_closing_price)
                 decrypted_opening_price = scraper_encryptor.decrypt(price_data.encrypted_opening_price)
@@ -132,34 +136,35 @@ async def check_ready():
 
     fl_clients_amount, centralized_ml_clients_amount = config_parser.get_client_configuration()
 
-    if tickers_received == tickers_needed and data_first_time_ready and len(data_manager.clients) == fl_clients_amount:
+    if tickers_received == tickers_needed and data_first_time_ready and len(
+            data_manager.clients) == fl_clients_amount + centralized_ml_clients_amount:
         data_manager.initialize_client_to_data_mapping()
         data_first_time_ready = False
+        send_evaluation_data_to_aggregation_server()
 
-    return {"status": tickers_received == tickers_needed and len(data_manager.clients) == fl_clients_amount}
+    return {"status": tickers_received == tickers_needed and len(
+        data_manager.clients) == fl_clients_amount + centralized_ml_clients_amount}
 
 
-@app.get("/training-data/{client_id}", response_model=TickerData)
-async def get_stock_data(client_id: str):
-    try:
-        ticker_data_for_client = data_manager.get_ticker_data_for_client(client_id)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))  #TODO eigene exception
+def send_evaluation_data_to_aggregation_server():
+    hostname = config_parser.get_aggregation_server_host_name()
+    port = config_parser.get_aggregation_server_port()
 
+    url = f"{hostname}{port}/global-evaluation-data"
+
+    evaluation_dataset = data_manager.global_evaluation_dataset
     encrypted_data = {}
-    client_encryptor = Encryptor(data_manager.client_encryption_keys[client_id])
-
-    for ticker, stock_data_list in ticker_data_for_client.items():
-        logger.debug("Stockdata for ticker %s: %s", ticker, stock_data_list)
+    for ticker, stock_data_list in evaluation_dataset.items():
+        logger.info("Iterating through Global evalatuion dataset for ticker %s", ticker)
         encrypted_stock_data = []
 
         for price_data in stock_data_list:
-            encrypted_date = client_encryptor.encrypt(price_data.date)
-            encrypted_closing_price = client_encryptor.encrypt(str(price_data.closing_price))
-            encrypted_opening_price = client_encryptor.encrypt(str(price_data.opening_price))
-            encrypted_highest_price = client_encryptor.encrypt(str(price_data.highest_price))
-            encrypted_lowest_price = client_encryptor.encrypt(str(price_data.lowest_price))
-            encrypted_volume = client_encryptor.encrypt(str(price_data.volume))
+            encrypted_date = aggregation_server_encryptor.encrypt(price_data.date)
+            encrypted_closing_price = aggregation_server_encryptor.encrypt(str(price_data.closing_price))
+            encrypted_opening_price = aggregation_server_encryptor.encrypt(str(price_data.opening_price))
+            encrypted_highest_price = aggregation_server_encryptor.encrypt(str(price_data.highest_price))
+            encrypted_lowest_price = aggregation_server_encryptor.encrypt(str(price_data.lowest_price))
+            encrypted_volume = aggregation_server_encryptor.encrypt(str(price_data.volume))
 
             encrypted_stock_data.append(
                 EncryptedStockData(
@@ -171,8 +176,107 @@ async def get_stock_data(client_id: str):
                     encrypted_volume=encrypted_volume
                 )
             )
-        logger.debug("Encrypted stock data for ticker %s: %s", ticker, encrypted_stock_data)
+        # logger.debug("Encrypted stock data for ticker %s: %s", ticker, encrypted_stock_data)
         encrypted_data[ticker] = encrypted_stock_data
+
+    encrypted_global_evaluation_data = TickerData(stock_data=encrypted_data)
+
+    response = requests.post(url, json=encrypted_global_evaluation_data.dict())
+
+    if response.status_code == 200:
+        logger.info("Successfully sent evaluation data to aggregation server.")
+        return True
+    else:
+        logger.error("Failed to send evaluation data to aggregation server. Status code: %s", response.status_code)
+        return False
+
+    response = requests.post(webhook_url, json=evaluation_data)
+    if response.status_code == 200:
+        return True
+    else:
+        logger.error("Failed to send evaluation data to aggregation server. Status code: %s", response.status_code)
+        return False
+
+
+# @app.get("/training-data/{client_id}", response_model=TickerData)
+# async def get_stock_data(client_id: str):
+#     try:
+#         ticker_data_for_client = data_manager.get_ticker_data_for_client(client_id)
+#     except ValueError as e:
+#         raise HTTPException(status_code=404, detail=str(e))  #TODO eigene exception
+#
+#     encrypted_data = {}
+#     client_encryptor = Encryptor(data_manager.client_encryption_keys[client_id])
+#
+#     for ticker, stock_data_list in ticker_data_for_client.items():
+#         # logger.debug("Stockdata for ticker %s: %s", ticker, stock_data_list)
+#         encrypted_stock_data = []
+#
+#         for price_data in stock_data_list:
+#             encrypted_date = client_encryptor.encrypt(price_data.date)
+#             encrypted_closing_price = client_encryptor.encrypt(str(price_data.closing_price))
+#             encrypted_opening_price = client_encryptor.encrypt(str(price_data.opening_price))
+#             encrypted_highest_price = client_encryptor.encrypt(str(price_data.highest_price))
+#             encrypted_lowest_price = client_encryptor.encrypt(str(price_data.lowest_price))
+#             encrypted_volume = client_encryptor.encrypt(str(price_data.volume))
+#
+#             encrypted_stock_data.append(
+#                 EncryptedStockData(
+#                     encrypted_date=encrypted_date,
+#                     encrypted_closing_price=encrypted_closing_price,
+#                     encrypted_opening_price=encrypted_opening_price,
+#                     encrypted_highest_price=encrypted_highest_price,
+#                     encrypted_lowest_price=encrypted_lowest_price,
+#                     encrypted_volume=encrypted_volume
+#                 )
+#             )
+#         # logger.debug("Encrypted stock data for ticker %s: %s", ticker, encrypted_stock_data)
+#         encrypted_data[ticker] = encrypted_stock_data
+#
+#     ticker_data = TickerData(stock_data=encrypted_data)
+#
+#     return ticker_data
+
+@app.get("/training-data/{client_id}", response_model=ResponseModel)
+async def get_stock_data(client_id: str):
+    try:
+        ticker_data_for_client = data_manager.get_ticker_data_for_client(client_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))  # Custom exception
+
+    client_encryptor = Encryptor(data_manager.client_encryption_keys[client_id])
+
+    def encrypt_stock_data(stock_data_list):
+        encrypted_stock_data = []
+        for price_data in stock_data_list:
+            encrypted_stock_data.append(
+                EncryptedStockData(
+                    encrypted_date=client_encryptor.encrypt(price_data.date),
+                    encrypted_closing_price=client_encryptor.encrypt(str(price_data.closing_price)),
+                    encrypted_opening_price=client_encryptor.encrypt(str(price_data.opening_price)),
+                    encrypted_highest_price=client_encryptor.encrypt(str(price_data.highest_price)),
+                    encrypted_lowest_price=client_encryptor.encrypt(str(price_data.lowest_price)),
+                    encrypted_volume=client_encryptor.encrypt(str(price_data.volume))
+                )
+            )
+        return encrypted_stock_data
+
+    if isinstance(ticker_data_for_client, tuple):
+        all_stocks, global_evaluation_dataset = ticker_data_for_client
+        encrypted_all_stocks = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list in
+                                all_stocks.items()}
+        encrypted_global_evaluation_dataset = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list
+                                               in global_evaluation_dataset.items()}
+
+        centralized_ml_data = CentralizedMLData(
+            all_stocks=encrypted_all_stocks,
+            global_evaluation_dataset=encrypted_global_evaluation_dataset
+        )
+
+        return centralized_ml_data
+
+    encrypted_data = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list in
+                      ticker_data_for_client.items()}
 
     ticker_data = TickerData(stock_data=encrypted_data)
 

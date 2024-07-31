@@ -3,4 +3,4 @@ from src.environment_configuration.StartConfigurationParser import StartConfigur
 
 class AggregationServerConfigurationParser(StartConfigurationParser):
     def get_encryption_key(self):
-        pass
+        return self.config_parser.get("DistributionServerDetails", "aggregation_server_key")

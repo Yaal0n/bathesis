@@ -48,7 +48,7 @@ class DataSender:
         encrypted_data = {}
 
         for ticker, stock_data_list in total_stock_data.items():
-            logger.debug("Stockdata for ticker %s: %s", ticker, stock_data_list)
+            # logger.debug("Stockdata for ticker %s: %s", ticker, stock_data_list)
             encrypted_stock_data = []
 
             for price_data in stock_data_list:
@@ -70,7 +70,7 @@ class DataSender:
                     )
                 )
 
-            logger.debug("Encrypted stock data for ticker %s: %s", ticker, encrypted_stock_data)
+            # logger.debug("Encrypted stock data for ticker %s: %s", ticker, encrypted_stock_data)
             encrypted_data[ticker] = encrypted_stock_data
 
         ticker_data = TickerData(stock_data=encrypted_data)

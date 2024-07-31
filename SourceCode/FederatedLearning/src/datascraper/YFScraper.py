@@ -46,6 +46,12 @@ class YFScraper(Scraper):
             stock_data_list = []
 
             for attribute in prices_attributes:
+                # Skip if any attribute is None
+                if None in attribute.values():
+                    logger.debug("Skipping attribute due to None value: %s", attribute)
+                    continue
+
+                logger.debug("Processing attribute: %s", attribute)
                 stock_data = StockData(
                     date=attribute['formatted_date'],
                     closing_price=attribute['close'],
@@ -53,12 +59,13 @@ class YFScraper(Scraper):
                     highest_price=attribute['high'],
                     lowest_price=attribute['low'],
                     volume=attribute['volume'],
-
                 )
                 stock_data_list.append(stock_data)
                 logger.debug("Created StockData object for %s on %s: %s", ticker, attribute['formatted_date'],
                              str(stock_data))
 
             total_stock_data[ticker] = stock_data_list
+            logger.debug("Fetching data for Ticker [%s]: Data amount: %s, First date: %s, Last date: %s", ticker, len(total_stock_data[ticker]), total_stock_data[ticker][0].date,
+                         total_stock_data[ticker][len(total_stock_data[ticker])-1].date)
         return total_stock_data
 

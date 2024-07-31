@@ -21,11 +21,6 @@ services:
     container_name: aggregationserver
     ports:
       - 8080:8080
-    healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8080/" ]
-      interval: 5s
-      timeout: 3s
-      retries: 3
 
   scrapercoordinator:
     build:

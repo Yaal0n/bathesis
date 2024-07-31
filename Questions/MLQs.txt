@@ -1,0 +1,41 @@
+split into training and test set
+
+preprocess training_set
+	define how many input features
+		input features = opening/close/high/low/volume from previous 5 days => would be 25 input features
+	define target features
+		target features = opening/close
+	prediction happens by providing all values of the input features	
+
+PREPROCESSING
+
+1. normalize data
+2. split into training and validation dataset
+3. defining how many features decide the output => e.g. prices: 100, 101, 102, 103, timesteps = 3
+
+	x_train		y_train
+f1	f2	f3	o/p
+100	101	102	103
+
+
+	y_train		
+f1	f2	f3	o/p (y_test)
+100	101	102	103
+
+
+Qs:
+LR normalizing: use different scaler for input and target features? Read somewhere that it is recommended
+Both models overfitted: what to do?
+LR used early stopping callback => stops training when validation_loss doesn't get better for 3 epochs =>  good idea?
+sometimes when having 2 tickers and more than 2 FLClients => some FLClients can receive data for multiple tickers to ensure
+even distribution => in case of only allowing 2 tickers => no problem because both tickers have similiar price/performance
+in case of allowing more than 2 tickers => multiple models?
+at the moment it's only 1 round of training FLClients train and send weights to Server, Server aggregates and sends back global model
+FLCLients use global model to predict timespan of testset and evaluate it by plot/metrics => Should I implement it that FLClient uses global model received to train again on same data
+as the initial model was trained on and then do it again? So multiple rounds of training/evaluating the global model? or is 1 round sufficient
+
+
+28.07
+To ensure that weight aggregation works and clients don't send completely differently scaled weights => global model has to be initialized with dummy training data and weight
+of global model gets distribtued to flclients which in turn set the weights of local model to global model weights
+Note: lstm input features are input features, not input features * timesteps

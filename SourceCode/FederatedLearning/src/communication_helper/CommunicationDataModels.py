@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 
 from src.communication_helper import EClientType
 
@@ -53,6 +53,7 @@ class TickerData(BaseModel):
 class ModelWeightsUpdate(BaseModel):
     client_id: str
     weights: str
+    sample_amount: int
 
 class ModelPerformance(BaseModel):
     ticker: str
@@ -62,3 +63,9 @@ class PlotData(BaseModel):
     client_id: str
     ticker: str
     image: str
+
+class CentralizedMLData(BaseModel):
+    all_stocks: Dict[str, List[EncryptedStockData]]
+    global_evaluation_dataset: Dict[str, List[EncryptedStockData]]
+
+ResponseModel = Union[TickerData, CentralizedMLData]
