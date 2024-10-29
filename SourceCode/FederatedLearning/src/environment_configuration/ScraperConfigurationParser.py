@@ -61,7 +61,7 @@ class ScraperConfigurationParser(StartConfigurationParser):
 
         return end_date
 
-    def get_stock_data_observation_interval(self):
+    def get_stock_data_observation_frequency(self):
         """
         Retrieves the stock data observation interval from the start configuration.
 
@@ -71,7 +71,7 @@ class ScraperConfigurationParser(StartConfigurationParser):
         Raises:
             InvalidStartConfigurationException: If the observation interval is not found in the start configuration.
         """
-        observation_interval = self.config_parser.get('StockTimeFrame', 'observation_interval')
+        observation_interval = self.config_parser.get('StockTimeFrame', 'observation_frequency')
 
         if not observation_interval:
             logger.error("Observation interval not found in start configuration!")

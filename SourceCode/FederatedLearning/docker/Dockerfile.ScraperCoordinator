@@ -1,21 +1,27 @@
 # Use the official Python image as the base image
 FROM python:3.12-slim
 
+
 # Set the working directory in the container
 WORKDIR /scrapercoordinator
 
-# Copy the requirements.txt file into the container
+RUN pip install --upgrade pip
+
+
 COPY requirements/scrapercoordinator_requirements.txt .
 
 
-
 # Install the required Python packages
-RUN pip install --no-cache-dir -r scrapercoordinator_requirements.txt
+#RUN pip install --no-cache-dir -r scrapercoordinator_requirements.txt
+#RUN pip install --no-binary h5py h5py
+RUN pip install --no-cache-dir -r scrapercoordinator_requirements.txt --default-timeout=1000 --retries=10
+
 
 # Copy the entire project into the container
 # Copy the entire project into the container
 COPY . .
 ENV PYTHONPATH=/scrapercoordinator
+
 
 # Run the application
 CMD ["python", "src/datascraper/ScraperCoordinator.py"]

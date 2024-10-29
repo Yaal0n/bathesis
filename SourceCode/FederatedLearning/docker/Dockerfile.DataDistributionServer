@@ -1,14 +1,30 @@
 # Use the official Python image as the base image
-FROM python:3.12
+FROM python:3.12-slim
 
 # Set the working directory in the container
 WORKDIR /distributionserver
 
+RUN pip install --upgrade pip
+RUN apt-get update && apt-get install -y \
+    libhdf5-dev \
+    pkg-config \
+    pkgconf \
+    python3-dev \
+    build-essential \
+    gcc \
+    curl \
+    && apt-get clean
+
+
 # Copy the requirements.txt file into the container
 COPY requirements/datadistributionserver_requirements.txt .
 
+
 # Install the required Python packages
-RUN pip install --no-cache-dir -r datadistributionserver_requirements.txt
+#RUN pip install --no-cache-dir -r datadistributionserver_requirements.txt
+#RUN pip install --no-binary h5py h5py
+
+RUN pip install --no-cache-dir -r datadistributionserver_requirements.txt --default-timeout=1000 --retries=10
 
 # Copy the entire project into the container
 COPY . .

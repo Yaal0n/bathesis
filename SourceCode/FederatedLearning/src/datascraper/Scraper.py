@@ -39,7 +39,7 @@ class Scraper(ABC):
         self.encryption_key = self.config_parser.get_encryption_key()
         self.begin_date = self.config_parser.get_stock_data_begin_date()
         self.end_date = self.config_parser.get_stock_data_end_date()
-        self.observation_interval = self.config_parser.get_stock_data_observation_interval()
+        self.observation_interval = self.config_parser.get_stock_data_observation_frequency()
         self.distribution_server_host_name = self.config_parser.get_distribution_server_host_name()
         self.distribution_server_port = self.config_parser.get_distribution_server_port()
 
@@ -49,7 +49,7 @@ class Scraper(ABC):
         Abstract method to scrape stock data.
 
         Returns:
-            dict[str, List[CommunicationDataModels]]: A dictionary with tickers as keys and lists of StockData as values.
+            dict[str, List[CommunicationDataModels]]: ®A dictionary with tickers as keys and lists of StockData as values.
         """
         pass
 

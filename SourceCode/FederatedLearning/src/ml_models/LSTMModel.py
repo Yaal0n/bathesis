@@ -127,9 +127,9 @@ class LSTMModel(tf.keras.Model, MLModel):
             predictions = self.predict(X_test)
 
             # Log the shape of predictions
-            logger.debug(f"Shape of predictions: {predictions.shape}")
-            logger.debug(f"Shape of X_test: {X_test.shape}")
-            logger.debug(f"Shape of y_test: {y_test.shape}")
+            # logger.debug(f"Shape of predictions: {predictions.shape}")
+            # logger.debug(f"Shape of X_test: {X_test.shape}")
+            # logger.debug(f"Shape of y_test: {y_test.shape}")
 
             # Extracting only the closing and opening prices for inverse transformation
             closing_opening_test = np.zeros((y_test.shape[0], 5))
@@ -142,10 +142,10 @@ class LSTMModel(tf.keras.Model, MLModel):
             predictions_denorm = scaler.inverse_transform(closing_opening_pred)[:, :2]
 
             # Log the shape and values after inverse transformation
-            logger.debug(f"Shape of y_test_denorm: {y_test_denorm.shape}")
-            logger.debug(f"Values of y_test_denorm: {y_test_denorm}")
-            logger.debug(f"Shape of predictions_denorm: {predictions_denorm.shape}")
-            logger.debug(f"Values of predictions_denorm: {predictions_denorm}")
+            # logger.debug(f"Shape of y_test_denorm: {y_test_denorm.shape}")
+            # logger.debug(f"Values of y_test_denorm: {y_test_denorm}")
+            # logger.debug(f"Shape of predictions_denorm: {predictions_denorm.shape}")
+            # logger.debug(f"Values of predictions_denorm: {predictions_denorm}")
 
             # Plotting
             plt.figure(figsize=(14, 7))

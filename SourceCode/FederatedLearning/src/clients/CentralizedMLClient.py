@@ -70,19 +70,32 @@ class CentralizedMLClient(TrainingClient):
         for ticker in tickers:
             self.ticker_model[ticker].train_model(preprocessed_training_data)
             evaluation_metrics = self.ticker_model[ticker].evaluate_model(preprocessed_testing_data)
-            for ticker, evaluation_metrics in evaluation_metrics.items():
-                self._send_evaluation_metrics(hostname, port, ticker, [evaluation_metrics])
-                test_input_features, test_target_features = preprocessed_testing_data[ticker]
-                dates = [datetime.strptime(stock.date, '%Y-%m-%d') for stock in
-                         testing_data[ticker][-len(test_target_features):]]
-                evaluation_plot = self.ticker_model[ticker].plot_evaluation(test_input_features, test_target_features, ticker, dates,
-                                                             self.preprocessor.input_scaler)
 
-                # LR
-                # evaluation_plot = self.global_model.plot_evaluation(evaluation_input_features, evaluation_target_features, ticker,
-                #                                              dates, self.preprocessor.target_scaler)
+            # Send evaluation metrics for each ticker in the evaluation_metrics dictionary
+            self._send_evaluation_metrics(hostname, port, ticker, [evaluation_metrics[ticker]])
 
-                self._send_evaluation_plot_to_server(hostname, port, evaluation_plot, ticker)
+            test_input_features, test_target_features = preprocessed_testing_data[ticker]
+            dates = [datetime.strptime(stock.date, '%Y-%m-%d') for stock in
+                     testing_data[ticker][-len(test_target_features):]]
+
+            evaluation_plot = self.ticker_model[ticker].plot_evaluation(test_input_features, test_target_features,
+                                                                        ticker, dates, self.preprocessor.input_scaler)
+
+            # Send evaluation plot to server
+            self._send_evaluation_plot_to_server(hostname, port, evaluation_plot, ticker)
+
+        # for ticker in tickers:
+        #     self.ticker_model[ticker].train_model(preprocessed_training_data)
+        #     evaluation_metrics = self.ticker_model[ticker].evaluate_model(preprocessed_testing_data)
+        #     for ticker, evaluation_metrics in evaluation_metrics.items():
+        #         self._send_evaluation_metrics(hostname, port, ticker, [evaluation_metrics])
+        #         test_input_features, test_target_features = preprocessed_testing_data[ticker]
+        #         dates = [datetime.strptime(stock.date, '%Y-%m-%d') for stock in
+        #                  testing_data[ticker][-len(test_target_features):]]
+        #         evaluation_plot = self.ticker_model[ticker].plot_evaluation(test_input_features, test_target_features, ticker, dates,
+        #                                                      self.preprocessor.input_scaler)
+        #
+        #         self._send_evaluation_plot_to_server(hostname, port, evaluation_plot, ticker)
 
     def _send_evaluation_metrics(self, hostname: str, port: str, ticker: str, metrics: list):
         server_url = f"{hostname}{port}/clients/{self.client_id}/evaluation/metrics"

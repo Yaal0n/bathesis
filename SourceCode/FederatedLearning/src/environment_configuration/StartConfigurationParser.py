@@ -117,6 +117,10 @@ class StartConfigurationParser(ABC):
 
     def get_ml_epochs(self):
         return int(self.config_parser.get("Hyperparameters", "epochs"))
+
     @abstractmethod
     def get_encryption_key(self):
         pass
+
+    def get_fedavg_iterations(self):
+        return int(self.config_parser.get("Hyperparameters", "fedavg_iterations"))

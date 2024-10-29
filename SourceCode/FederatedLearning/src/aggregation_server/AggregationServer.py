@@ -9,6 +9,7 @@ import logging
 import src.logging_config
 from src.communication_helper.DataEncryptor import Encryptor
 from src.environment_configuration.AggregationServerConfigurationParser import AggregationServerConfigurationParser
+from src.exceptions.ClientEncryptionKeyNotFoundException import ClientEncryptionKeyNotFoundException
 from src.exceptions.ClientRegistrationException import ClientRegistrationException
 
 import base64
@@ -30,7 +31,7 @@ epochs = config_parser.get_ml_epochs()
 fl_clients_amount, centralized_ml_clients_amount = config_parser.get_client_configuration()
 model_type = config_parser.get_ml_modeltype()
 
-model_manager = ModelManager(input_size, hidden_size, num_layers, output_size, learning_rate, epochs, fl_clients_amount,
+model_manager = ModelManager(input_size, hidden_size, num_layers, output_size, learning_rate, epochs, fl_clients_amount, centralized_ml_clients_amount,
                              model_type)
 
 
@@ -81,82 +82,103 @@ async def register_client(client_request: RegisterClientRequest):
         raise ClientRegistrationException(f"Client registration failed: {str(e)}")
 
 
+# @app.get("/global-model/initial-weights/{client_id}", status_code=200)
+# async def get_initial_weights(client_id: str):
+#     try:
+#         initial_weights = model_manager.get_initial_global_model_weights(client_id)
+#         client_encryption_key = model_manager.client_encryption_keys.get(client_id)
+#
+#         if not client_encryption_key:
+#             logger.error(
+#                 "Unable to encrypt initial global model weights update from client [%s], because no encryption key was found for it!",
+#                 client_id)
+#             raise ClientEncryptionKeyNotFoundException(f"Unable to encrypt initial global model weights for client [{client_id}], because no encryption key was found for it!")
+#
+#         encryptor = Encryptor(client_encryption_key)
+#         serialized_weights = encryptor.serialize_model_weights(initial_weights)
+#         encrypted_weights = encryptor.encrypt_weights(serialized_weights)
+#
+#         return {"initial_weights": encrypted_weights}
+#     except ClientRegistrationException as e:
+#         logger.error(f"Error fetching initial weights for client [{client_id}]: {str(e)}")
+#         raise HTTPException(status_code=500, detail=str(e))
+
 @app.get("/global-model/initial-weights/{client_id}", status_code=200)
 async def get_initial_weights(client_id: str):
     try:
-        initial_weights = model_manager.get_initial_global_model_weights()
+        initial_weights_data = model_manager.get_initial_global_model_weights(client_id)
+        initial_weights = initial_weights_data["weights"]
+        round = initial_weights_data["round"]
+
         client_encryption_key = model_manager.client_encryption_keys.get(client_id)
+
         if not client_encryption_key:
-            raise HTTPException(status_code=400, detail=f"No encryption key found for client {client_id}")
+            logger.error(
+                "Unable to encrypt initial global model weights update from client [%s], because no encryption key was found for it!",
+                client_id)
+            raise ClientEncryptionKeyNotFoundException(
+                f"Unable to encrypt initial global model weights for client [{client_id}], because no encryption key was found for it!")
 
         encryptor = Encryptor(client_encryption_key)
         serialized_weights = encryptor.serialize_model_weights(initial_weights)
         encrypted_weights = encryptor.encrypt_weights(serialized_weights)
 
-        return {"initial_weights": encrypted_weights}
-    except Exception as e:
-        logger.error(f"Error fetching initial weights for client {client_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail="An error occurred while fetching initial weights")
+        return {"initial_weights": encrypted_weights, "round": round}
+    except ClientRegistrationException as e:
+        logger.error(f"Error fetching initial weights for client [{client_id}]: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/global-evaluation-data")
 async def receive_global_evaluation_data(global_evaluation_data: TickerData):
     data_encryptor = Encryptor(config_parser.get_encryption_key())
-
-    decrypted_global_evaluation_data = {}
-
-    for ticker, stock_data_list in global_evaluation_data.stock_data.items():
-        decrypted_stock_data = []
-
-        for price_data in stock_data_list:
-            decrypted_date = data_encryptor.decrypt(price_data.encrypted_date)
-            decrypted_opening_price = data_encryptor.decrypt(price_data.encrypted_opening_price)
-            decrypted_closing_price = data_encryptor.decrypt(price_data.encrypted_closing_price)
-            decrypted_lowest_price = data_encryptor.decrypt(price_data.encrypted_lowest_price)
-            decrypted_highest_price = data_encryptor.decrypt(price_data.encrypted_highest_price)
-            decrypted_volume = data_encryptor.decrypt(price_data.encrypted_volume)
-
-            decrypted_stock_data.append(
-                StockData(
-                    date=decrypted_date,
-                    closing_price=float(decrypted_closing_price),
-                    opening_price=float(decrypted_opening_price),
-                    highest_price=float(decrypted_highest_price),
-                    lowest_price=float(decrypted_lowest_price),
-                    volume=float(decrypted_volume)
-                )
-            )
-        decrypted_global_evaluation_data[ticker] = decrypted_stock_data
+    decrypted_global_evaluation_data = data_encryptor.decrypt_TickerData_to_StockData(global_evaluation_data)
     model_manager.global_evaluation_dataset = decrypted_global_evaluation_data
 
+
+# @app.post("/model-update", status_code=200)
+# async def receive_model_update(update: ModelWeightsUpdate):
+#     client_id = update.client_id
+#     encrypted_weights = update.weights
+#     samples_amount = update.sample_amount
+#
+#     try:
+#         model_manager.receive_model_weights(client_id, encrypted_weights, samples_amount)
+#     except ClientEncryptionKeyNotFoundException as e:
+#         logger.error(f"Error receiving model_weights update from client [{client_id}]: {str(e)}")
+#         raise HTTPException(status_code=400, detail=str(e))
+#
+#     logger.info("Model weights update received successfully")
+#
+#     return {"status": "Model weights update received"}
 
 @app.post("/model-update", status_code=200)
 async def receive_model_update(update: ModelWeightsUpdate):
     client_id = update.client_id
     encrypted_weights = update.weights
     samples_amount = update.sample_amount
+    round = update.round  # Get the round information
 
     try:
-        model_manager.receive_model_weights(client_id, encrypted_weights, samples_amount)
-        logger.info("Model weights update received successfully")
-    except ValueError as e:
+        model_manager.receive_model_weights(client_id, encrypted_weights, samples_amount, round)
+    except ClientEncryptionKeyNotFoundException as e:
+        logger.error(f"Error receiving model_weights update from client [{client_id}]: {str(e)}")
         raise HTTPException(status_code=400, detail=str(e))
+
+    logger.info("Model weights update received successfully")
 
     return {"status": "Model weights update received"}
 
 
-@app.get("/aggregated-model/status", status_code=200)
-async def check_aggregated_model_status():
-    if model_manager.is_aggregated_model_ready():
-        return {"status": "Aggregated model ready", "model_weights": model_manager.get_encrypted_global_model()}
-    else:
-        return {"status": "Aggregated model not ready"}
+@app.get("/aggregated-model/status/{client_id}", status_code=200)
+async def check_aggregated_model_status(client_id: str):
+    return {"status": model_manager.is_aggregated_model_ready(client_id)}
 
 
 @app.post("/clients/{client_id}/evaluation/metrics")
 async def receive_evaluation_metrics(client_id: str, metrics: ModelPerformance):
     try:
-        model_manager.save_evaluation_metrics(client_id, metrics.ticker, metrics.metrics)
+        model_manager.save_client_evaluation_metrics(client_id, metrics.ticker, metrics.metrics)
         return {"status": "Metrics received"}
     except ValueError as e:
         logger.error(f"ValueError while receiving metrics for client {client_id}: {str(e)}")
@@ -166,8 +188,8 @@ async def receive_evaluation_metrics(client_id: str, metrics: ModelPerformance):
         raise HTTPException(status_code=500, detail="An unexpected error occurred")
 
 
-@app.get("/clients/{client_id}/evaluation/metrics/{ticker}")
-async def get_evaluation_metrics(client_id: str, ticker: str):
+@app.get("/clients/{client_id}/evaluation/metrics")
+async def get_evaluation_metrics(client_id: str):
     try:
         metrics_table = model_manager.get_metrics_table(client_id)
         return metrics_table
@@ -211,6 +233,31 @@ async def get_evaluation_plot(client_id: str, ticker: str):
 async def get_evaluation_plot(ticker: str):
     try:
         image_base64 = model_manager.get_global_evaluation_plot(ticker)
+        return Response(content=base64.b64decode(image_base64), media_type="image/png")
+    except ValueError as e:  # TODO Custom exceptions
+        logger.error(f"ValueError while plotting performance data for global model, ticker {ticker}: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(
+            f"Unexpected error while plotting performance data for global model, ticker {ticker}: {str(e)}")
+        raise HTTPException(status_code=500, detail="An unexpected error occurred")
+
+@app.get("/global-model/evaluation/metrics")
+async def get_global_evaluation_metrics():
+    try:
+        metrics_table = model_manager.get_global_metrics()
+        return metrics_table
+    except ValueError as e:
+        logger.error(f"ValueError while fetching metrics for global model: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Unexpected error while fetching metrics for global model: {str(e)}")
+        raise HTTPException(status_code=500, detail="An unexpected error occurred")
+
+@app.get("/global-model/evaluation/convergence-plot/{ticker}")
+async def get_evaluation_plot(ticker: str):
+    try:
+        image_base64 = model_manager.plot_convergence(ticker)
         return Response(content=base64.b64decode(image_base64), media_type="image/png")
     except ValueError as e:  # TODO Custom exceptions
         logger.error(f"ValueError while plotting performance data for global model, ticker {ticker}: {str(e)}")

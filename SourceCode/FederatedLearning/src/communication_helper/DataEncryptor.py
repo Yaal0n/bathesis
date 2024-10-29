@@ -1,8 +1,10 @@
 import base64
 import pickle
 
-import tensorflow as tf
+
 from cryptography.fernet import Fernet
+
+from src.communication_helper.CommunicationDataModels import TickerData, StockData
 
 
 class Encryptor:
@@ -75,12 +77,6 @@ class Encryptor:
         decrypted_data = self.cipher.decrypt(decoded_data)
         return decrypted_data
 
-    # def encrypt_weights(self, data: bytes) -> bytes:
-    #     return self.cipher.encrypt(data)
-    # 
-    # def decrypt_weights(self, encrypted_data: bytes) -> bytes:
-    #     return self.cipher.decrypt(encrypted_data)
-
     def serialize_model_weights(self, model_weights):
         """
         Serializes the model weights using TensorFlow's serialization.
@@ -104,3 +100,42 @@ class Encryptor:
             list: A list of deserialized weights.
         """
         return pickle.loads(serialized_weights)
+
+    def decrypt_TickerData_to_StockData(self, tickerdata: TickerData):
+        """
+        Decrypts TickerData to a dictionary of StockData.
+
+        Args:
+            tickerdata (TickerData): The encrypted ticker data.
+
+        Returns:
+            dict: A dictionary of decrypted StockData.
+        """
+        decrypted_data = {}
+
+        for ticker, stock_data_list in tickerdata.stock_data.items():
+            decrypted_stock_data = []
+
+            for price_data in stock_data_list:
+                decrypted_date = self.decrypt(price_data.encrypted_date)
+                decrypted_opening_price = self.decrypt(price_data.encrypted_opening_price)
+                decrypted_closing_price = self.decrypt(price_data.encrypted_closing_price)
+                decrypted_lowest_price = self.decrypt(price_data.encrypted_lowest_price)
+                decrypted_highest_price = self.decrypt(price_data.encrypted_highest_price)
+                decrypted_volume = self.decrypt(price_data.encrypted_volume)
+
+                decrypted_stock_data.append(
+                    StockData(
+                        date=decrypted_date,
+                        closing_price=float(decrypted_closing_price),
+                        opening_price=float(decrypted_opening_price),
+                        highest_price=float(decrypted_highest_price),
+                        lowest_price=float(decrypted_lowest_price),
+                        volume=float(decrypted_volume)
+                    )
+                )
+            decrypted_data[ticker] = decrypted_stock_data
+
+        return decrypted_data
+
+

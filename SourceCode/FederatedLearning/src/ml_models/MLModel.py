@@ -45,6 +45,7 @@ class MLModel(ABC):
         return model_weights
 
     def evaluate_model(self, test_data):
+        self.compile(optimizer=self.optimizer, loss=self.criterion)
         evaluation_metrics = {}
         for ticker, (X_test, y_test) in test_data.items():
             predictions = self.predict(X_test)

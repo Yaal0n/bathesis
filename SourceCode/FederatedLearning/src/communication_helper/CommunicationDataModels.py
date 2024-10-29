@@ -54,6 +54,7 @@ class ModelWeightsUpdate(BaseModel):
     client_id: str
     weights: str
     sample_amount: int
+    round: int
 
 class ModelPerformance(BaseModel):
     ticker: str
