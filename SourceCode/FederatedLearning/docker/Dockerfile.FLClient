@@ -15,21 +15,16 @@ RUN apt-get update && apt-get install -y \
     gcc \
     && apt-get clean
 
-
-
 # Copy the requirements.txt file into the container
 COPY requirements/flclient_requirements.txt .
 
 
 # Install the required Python packages
-#RUN pip install --no-cache-dir -r flclient_requirements.txt
-#RUN pip install --no-binary h5py h5py
 RUN pip install --no-cache-dir -r flclient_requirements.txt --default-timeout=1000 --retries=10
 
 #creates directory for client databases
 RUN mkdir -p /FLClient/client_databases
 
-# Copy the entire project into the container
 # Copy the entire project into the container
 COPY . .
 ENV PYTHONPATH=/FLClient

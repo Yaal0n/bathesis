@@ -57,61 +57,12 @@ class ModelManager:
         if client_id not in self.client_encryption_keys:
             raise ClientRegistrationException(f"Failed to register client {client_id}")
 
-    # def get_initial_global_model_weights(self, client_id):
-    #     self.clients_fetched_weights.add(client_id)
-    #     return self.global_model.get_weights()
-
     def get_initial_global_model_weights(self, client_id):
         self.clients_fetched_weights.add(client_id)
         return {
             "weights": self.global_model.get_weights(),
             "round": self.aggregation_round_counter
         }
-
-
-    # def receive_model_weights(self, client_id: str, encrypted_weights: str, sample_count: int):
-    #     try:
-    #         encryption_key = self.client_encryption_keys[client_id]
-    #
-    #         if not encryption_key:
-    #             raise ClientEncryptionKeyNotFoundException(
-    #                 f"Unable to decrypt model weights update from client [{client_id}], because no encryption key was found for it!")
-    #
-    #         decryptor = Encryptor(self.client_encryption_keys[client_id])
-    #         decrypted_weights = decryptor.decrypt_weights(encrypted_weights)
-    #         deserialized_weights = decryptor.deserialize_model_weights(decrypted_weights)
-    #
-    #         self.client_model_weights[client_id] = deserialized_weights
-    #         self.client_samples_count[client_id] = sample_count
-    #     except Exception as e:
-    #         logger.error(f"Error receiving model weights for client {client_id}: {e}")
-    #         raise ValueError(f"Error receiving model weights for client {client_id}: {e}")
-    #
-    #     logger.info(f"Model weights for client {client_id} received and stored successfully.")
-    #
-    #     if self.ready_for_aggregation():
-    #         self.perform_aggregation()
-
-    # def receive_model_weights(self, client_id: str, encrypted_weights: str, sample_count: int):
-    #     encryption_key = self.client_encryption_keys.get(client_id)
-    #
-    #     if not encryption_key:
-    #         logger.error("Unable to decrypt model weights update from client [%s], because no encryption key was found for it!", client_id)
-    #         raise ClientEncryptionKeyNotFoundException(
-    #             f"Unable to decrypt model weights update from client [{client_id}], because no encryption key was found for it!"
-    #         )
-    #
-    #     decryptor = Encryptor(encryption_key)
-    #     decrypted_weights = decryptor.decrypt_weights(encrypted_weights)
-    #     deserialized_weights = decryptor.deserialize_model_weights(decrypted_weights)
-    #
-    #     self.client_model_weights[client_id] = deserialized_weights
-    #     self.client_samples_count[client_id] = sample_count
-    #
-    #     logger.info(f"Model weights for client {client_id} received and stored successfully.")
-    #
-    #     if self.ready_for_aggregation():
-    #         self.perform_aggregation()
 
     def receive_model_weights(self, client_id: str, encrypted_weights: str, sample_count: int, round: int):
         if round != self.aggregation_round_counter:
@@ -187,48 +138,6 @@ class ModelManager:
             raise ValueError("No metrics found for the given client_id")
 
         return self.client_evaluation_metrics[client_id]
-
-    # def perform_aggregation(self):
-    #     total_samples = sum(self.client_samples_count.values())
-    #     aggregated_weights = None
-    #
-    #     for client_id, client_weights in self.client_model_weights.items():
-    #         client_sample_count = self.client_samples_count[client_id]
-    #         weight_factor = client_sample_count / total_samples
-    #
-    #         if aggregated_weights is None:
-    #             aggregated_weights = [np.zeros_like(w) for w in client_weights]
-    #
-    #         for i, weight in enumerate(client_weights):
-    #             aggregated_weights[i] += weight * weight_factor
-    #
-    #     logger.info("Global model weights aggregated successfully.")
-    #
-    #     try:
-    #         for i, weight in enumerate(aggregated_weights):
-    #             logger.debug(f"Shape of aggregated weight {i}: {weight.shape}")
-    #
-    #         self.global_model.set_weights(aggregated_weights)
-    #     except Exception as e:
-    #         logger.error(f"SETTING GLOBAL MODEL WEIGHT ERROR: {str(e)}")
-    #
-    #     self.global_model_ready = True
-    #     self.client_model_weights.clear()
-    #     self.clients_fetched_weights.clear()
-    #
-    #     # Evaluate the global model and store metrics for convergence plot
-    #     pre_processed_data = self.preprocessor.preprocess_received_data(self.global_evaluation_dataset)
-    #     metrics = self.global_model.evaluate_model(pre_processed_data)
-    #
-    #     # Initialize convergence metrics for each ticker if not already initialized
-    #     for ticker in metrics:
-    #         if ticker not in self.convergence_metrics:
-    #             self.convergence_metrics[ticker] = []
-    #         self.convergence_metrics[ticker].append(metrics[ticker])
-    #
-    #     # Log the number of iterations collected
-    #     for ticker in self.convergence_metrics:
-    #         logger.info(f"Iteration {len(self.convergence_metrics[ticker])} collected for ticker {ticker}")
 
     def perform_aggregation(self):
         total_samples = sum(self.client_samples_count.values())

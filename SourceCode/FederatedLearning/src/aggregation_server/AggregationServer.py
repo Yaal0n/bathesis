@@ -54,18 +54,24 @@ async def read_root():
             <h2>Available Endpoints:</h2>
             <ul>
                 <li><strong>GET /</strong>: Welcome page with information about available endpoints.</li>
-                <li><strong>POST /clients</strong>: Register a new client. Expects payload in the format of RegisterClientRequest.</li>
-                <li><strong>POST /model-update</strong>: Receive model update. Expects payload in the format of ModelWeightsUpdate.</li>
-                <li><strong>GET /aggregated-model</strong>: Get the aggregated model weights.</li>
-                <li><strong>POST /clients/{client_id}/evaluation/metrics</strong>: Receive evaluation metrics for a client. Expects payload in the format of ModelPerformance.</li>
-                <li><strong>GET /clients/{client_id}/evaluation/metrics/{ticker}</strong>: Get evaluation metrics for a client and ticker.</li>
-                <li><strong>POST /clients/{client_id}/evaluation/plot</strong>: Receive evaluation plot for a client. Expects payload in the format of PlotData.</li>
-                <li><strong>GET /clients/{client_id}/evaluation/plot/{ticker}</strong>: Get evaluation plot for a client and ticker.</li>
+                <li><strong>POST /clients</strong>: Register a new client. Expects payload in the format of <code>RegisterClientRequest</code>.</li>
+                <li><strong>GET /global-model/initial-weights/{client_id}</strong>: Get the initial global model weights for a specific client. Returns encrypted weights and round information.</li>
+                <li><strong>POST /global-evaluation-data</strong>: Receive global evaluation data. Expects encrypted payload in the format of <code>TickerData</code>.</li>
+                <li><strong>POST /model-update</strong>: Receive a model update from a client. Expects payload in the format of <code>ModelWeightsUpdate</code>, including weights, sample amount, and round.</li>
+                <li><strong>GET /aggregated-model/status/{client_id}</strong>: Check if the aggregated model is ready for a specific client.</li>
+                <li><strong>POST /clients/{client_id}/evaluation/metrics</strong>: Submit evaluation metrics for a client. Expects payload in the format of <code>ModelPerformance</code>.</li>
+                <li><strong>GET /clients/{client_id}/evaluation/metrics</strong>: Retrieve evaluation metrics for a client.</li>
+                <li><strong>POST /clients/{client_id}/evaluation/plot</strong>: Submit an evaluation plot for a client. Expects payload in the format of <code>PlotData</code>.</li>
+                <li><strong>GET /clients/{client_id}/evaluation/plot/{ticker}</strong>: Retrieve an evaluation plot for a specific client and ticker.</li>
+                <li><strong>GET /global-model/evaluation/plot/{ticker}</strong>: Retrieve an evaluation plot for the global model and a specific ticker.</li>
+                <li><strong>GET /global-model/evaluation/metrics</strong>: Retrieve global evaluation metrics.</li>
+                <li><strong>GET /global-model/evaluation/convergence-plot/{ticker}</strong>: Retrieve a convergence plot for the global model and a specific ticker.</li>
             </ul>
         </body>
     </html>
     """
     return HTMLResponse(content=html_content)
+
 
 
 @app.post("/clients", status_code=200)
@@ -135,22 +141,6 @@ async def receive_global_evaluation_data(global_evaluation_data: TickerData):
     decrypted_global_evaluation_data = data_encryptor.decrypt_TickerData_to_StockData(global_evaluation_data)
     model_manager.global_evaluation_dataset = decrypted_global_evaluation_data
 
-
-# @app.post("/model-update", status_code=200)
-# async def receive_model_update(update: ModelWeightsUpdate):
-#     client_id = update.client_id
-#     encrypted_weights = update.weights
-#     samples_amount = update.sample_amount
-#
-#     try:
-#         model_manager.receive_model_weights(client_id, encrypted_weights, samples_amount)
-#     except ClientEncryptionKeyNotFoundException as e:
-#         logger.error(f"Error receiving model_weights update from client [{client_id}]: {str(e)}")
-#         raise HTTPException(status_code=400, detail=str(e))
-#
-#     logger.info("Model weights update received successfully")
-#
-#     return {"status": "Model weights update received"}
 
 @app.post("/model-update", status_code=200)
 async def receive_model_update(update: ModelWeightsUpdate):

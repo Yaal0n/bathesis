@@ -48,6 +48,7 @@ class TrainingClient(ABC):
 
             readable_response = registration_response.json()
             client_id = readable_response.get("clientID")
+            logger.debug("Client [%s, %s] registering at %s%s with response: %s", client_id, self.client_type, hostname, port, readable_response)
             logger.info("Client [%s, %s] registered successfully at %s%s", client_id, self.client_type, hostname, port)
 
             return client_id
@@ -151,6 +152,7 @@ class TrainingClient(ABC):
             try:
                 response = requests.get(url)
                 response.raise_for_status()
+                logger.debug("Waiting for training data, status received: %s", response.json().get("status"))
                 if response.json().get("status"):
                     break
             except requests.RequestException as e:

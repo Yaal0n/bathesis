@@ -198,44 +198,6 @@ def send_evaluation_data_to_aggregation_server():
         return False
 
 
-# @app.get("/training-data/{client_id}", response_model=TickerData)
-# async def get_stock_data(client_id: str):
-#     try:
-#         ticker_data_for_client = data_manager.get_ticker_data_for_client(client_id)
-#     except ValueError as e:
-#         raise HTTPException(status_code=404, detail=str(e))  #TODO eigene exception
-#
-#     encrypted_data = {}
-#     client_encryptor = Encryptor(data_manager.client_encryption_keys[client_id])
-#
-#     for ticker, stock_data_list in ticker_data_for_client.items():
-#         # logger.debug("Stockdata for ticker %s: %s", ticker, stock_data_list)
-#         encrypted_stock_data = []
-#
-#         for price_data in stock_data_list:
-#             encrypted_date = client_encryptor.encrypt(price_data.date)
-#             encrypted_closing_price = client_encryptor.encrypt(str(price_data.closing_price))
-#             encrypted_opening_price = client_encryptor.encrypt(str(price_data.opening_price))
-#             encrypted_highest_price = client_encryptor.encrypt(str(price_data.highest_price))
-#             encrypted_lowest_price = client_encryptor.encrypt(str(price_data.lowest_price))
-#             encrypted_volume = client_encryptor.encrypt(str(price_data.volume))
-#
-#             encrypted_stock_data.append(
-#                 EncryptedStockData(
-#                     encrypted_date=encrypted_date,
-#                     encrypted_closing_price=encrypted_closing_price,
-#                     encrypted_opening_price=encrypted_opening_price,
-#                     encrypted_highest_price=encrypted_highest_price,
-#                     encrypted_lowest_price=encrypted_lowest_price,
-#                     encrypted_volume=encrypted_volume
-#                 )
-#             )
-#         # logger.debug("Encrypted stock data for ticker %s: %s", ticker, encrypted_stock_data)
-#         encrypted_data[ticker] = encrypted_stock_data
-#
-#     ticker_data = TickerData(stock_data=encrypted_data)
-#
-#     return ticker_data
 
 @app.get("/training-data/{client_id}", response_model=ResponseModel)
 async def get_stock_data(client_id: str):

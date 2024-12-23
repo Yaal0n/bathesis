@@ -9,10 +9,11 @@ services:
     ports:
     - 8000:8000
     healthcheck:
-      test: [CMD, curl, -f, localhost:8000]
+      test: [CMD, curl, -f, 0.0.0.0:8000]
       interval: 5s
       timeout: 5s
       retries: 10
+
 
   aggregationserver:
     build:
@@ -31,86 +32,18 @@ services:
       datadistributionserver:
         condition: service_healthy
 
-  flclient_1:
+  flclient:
+    image: flclient_image:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
     depends_on:
       datadistributionserver:
         condition: service_healthy
-  flclient_2:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_3:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_4:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_5:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_6:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_7:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_8:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_9:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
-  flclient_10:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.FLClient
-    image: flclient_image:latest
-    depends_on:
-      datadistributionserver:
-        condition: service_healthy
+    deploy:
+      mode: replicated
+      replicas: 10
+
   centralized_ml_client_1:
     build:
       context: .

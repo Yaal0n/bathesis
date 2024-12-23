@@ -12,12 +12,9 @@ COPY requirements/scrapercoordinator_requirements.txt .
 
 
 # Install the required Python packages
-#RUN pip install --no-cache-dir -r scrapercoordinator_requirements.txt
-#RUN pip install --no-binary h5py h5py
 RUN pip install --no-cache-dir -r scrapercoordinator_requirements.txt --default-timeout=1000 --retries=10
 
 
-# Copy the entire project into the container
 # Copy the entire project into the container
 COPY . .
 ENV PYTHONPATH=/scrapercoordinator

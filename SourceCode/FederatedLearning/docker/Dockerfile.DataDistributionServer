@@ -15,15 +15,11 @@ RUN apt-get update && apt-get install -y \
     curl \
     && apt-get clean
 
-
 # Copy the requirements.txt file into the container
 COPY requirements/datadistributionserver_requirements.txt .
 
 
 # Install the required Python packages
-#RUN pip install --no-cache-dir -r datadistributionserver_requirements.txt
-#RUN pip install --no-binary h5py h5py
-
 RUN pip install --no-cache-dir -r datadistributionserver_requirements.txt --default-timeout=1000 --retries=10
 
 # Copy the entire project into the container
