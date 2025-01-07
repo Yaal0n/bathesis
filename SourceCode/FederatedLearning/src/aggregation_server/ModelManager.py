@@ -37,7 +37,7 @@ class ModelManager:
         self.centralized_ml_client_amount = centralized_ml_client_amount
 
         self.global_model_ready = False
-        self.global_evaluation_dataset: Dict[str, List[StockData]] = {}
+        self.model_evaluation_dataset: Dict[str, List[StockData]] = {}
         self.global_model = None
         self.preprocessor = None
         self.clients_fetched_weights = set()
@@ -57,7 +57,7 @@ class ModelManager:
         if client_id not in self.client_encryption_keys:
             raise ClientRegistrationException(f"Failed to register client {client_id}")
 
-    def get_initial_global_model_weights(self, client_id):
+    def get_global_model_weights(self, client_id):
         self.clients_fetched_weights.add(client_id)
         return {
             "weights": self.global_model.get_weights(),
@@ -103,14 +103,14 @@ class ModelManager:
         return self.performance_plots[client_id][ticker]
 
     def get_global_metrics(self):
-        pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.global_evaluation_dataset)
+        pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset)
         return self.global_model.evaluate_model(pre_processed_evaluation_data)
 
-    def get_global_evaluation_plot(self, ticker: str) -> str:
-        pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.global_evaluation_dataset)
+    def get_model_evaluation_plot(self, ticker: str) -> str:
+        pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset)
         evaluation_input_features, evaluation_target_features = pre_processed_evaluation_data[ticker]
         dates = [datetime.strptime(stock.date, '%Y-%m-%d') for stock in
-                 self.global_evaluation_dataset[ticker][-len(evaluation_target_features):]]
+                 self.model_evaluation_dataset[ticker][-len(evaluation_target_features):]]
 
         logger.debug(f"Evaluation input features shape: {evaluation_input_features.shape}")
         logger.debug(f"Evaluation target features shape: {evaluation_target_features.shape}")
@@ -168,7 +168,7 @@ class ModelManager:
         self.clients_fetched_weights.clear()
 
         # Evaluate the global model and store metrics for convergence plot
-        pre_processed_data = self.preprocessor.preprocess_received_data(self.global_evaluation_dataset)
+        pre_processed_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset)
         metrics = self.global_model.evaluate_model(pre_processed_data)
 
         # Initialize convergence metrics for each ticker if not already initialized
@@ -218,35 +218,6 @@ class ModelManager:
 
         return image_base64
 
-    # TESTS IF SINGLE FLCLIENT WEIGHTS ARE GOOD
-    # def perform_aggregation(self):
-    #     total_samples = sum(self.client_samples_count.values())
-    #     aggregated_weights = None
-    #
-    #     for client_id, client_weights in self.client_model_weights.items():
-    #         client_sample_count = self.client_samples_count[client_id]
-    #         weight_factor = client_sample_count / total_samples
-    #
-    #         if aggregated_weights is None:
-    #             aggregated_weights = [np.zeros_like(w) for w in client_weights]
-    #
-    #         for i, weight in enumerate(client_weights):
-    #             aggregated_weights[i] += weight * weight_factor
-    #
-    #     # Comment out the aggregation logic
-    #     # self.global_model_weights = aggregated_weights
-    #     # logger.info("Global model weights aggregated successfully.")
-    #
-    #     try:
-    #         # Set the global model weights to the weights of one client (e.g., the first client in the dictionary)
-    #         first_client_id = next(iter(self.client_model_weights))
-    #         first_client_weights = self.client_model_weights[first_client_id]
-    #         self.global_model.set_weights(first_client_weights)
-    #         logger.debug(f"Set global model weights to the weights of client {first_client_id}")
-    #     except Exception as e:
-    #         logger.error(f"SETTING GLOBAL MODEL WEIGHT ERROR: {str(e)}")
-    #     self.global_model_ready = True
-
-    def is_aggregated_model_ready(self, client_id: str) -> bool:
+    def is_global_model_ready(self, client_id: str) -> bool:
         return self.global_model_ready and client_id not in self.clients_fetched_weights
 

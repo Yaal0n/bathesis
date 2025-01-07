@@ -31,7 +31,7 @@ class FLClient(TrainingClient):
         self.model = model
 
     def fetch_and_set_initial_weights(self, hostname, port):
-        server_url = f"{hostname}{port}/global-model/initial-weights/{self.client_id}"
+        server_url = f"{hostname}{port}/global-model/weights/{self.client_id}"
         response = requests.get(server_url)
 
         if response.status_code != 200:
@@ -52,7 +52,7 @@ class FLClient(TrainingClient):
 
 
     def _send_model_weights_to_server(self, hostname, port, model_weights, sample_count):
-        server_url = f"{hostname}{port}/model-update"
+        server_url = f"{hostname}{port}/global-model/updates"
 
         encryptor = Encryptor(self.encryption_key)
 
@@ -64,7 +64,7 @@ class FLClient(TrainingClient):
         self._send_to_server(server_url, payload)
 
     def wait_for_aggregated_model(self, hostname: str, port: int):
-        url = f"{hostname}{port}/aggregated-model/status/{self.client_id}"
+        url = f"{hostname}{port}/global-model/ready/{self.client_id}"
         while True:
             try:
                 response = requests.get(url)
@@ -90,6 +90,7 @@ class FLClient(TrainingClient):
                 self.fetch_and_set_initial_weights(hostname, port)
 
                 model_weights = self.model.train_model(training_set)
+                logger.debug(f"Received model weights from AggregationServer: %s Round: %s", model_weights, self.aggregation_round_counter)
                 sample_count = len(training_set)
 
                 self._send_model_weights_to_server(hostname, port, model_weights, sample_count)

@@ -150,12 +150,12 @@ def send_evaluation_data_to_aggregation_server():
     hostname = config_parser.get_aggregation_server_host_name()
     port = config_parser.get_aggregation_server_port()
 
-    url = f"{hostname}{port}/global-evaluation-data"
+    url = f"{hostname}{port}/evaluation/data"
 
     evaluation_dataset = data_manager.global_evaluation_dataset
     encrypted_data = {}
     for ticker, stock_data_list in evaluation_dataset.items():
-        logger.info("Iterating through Global evalatuion dataset for ticker %s", ticker)
+        logger.info("Iterating through Global evaluation dataset for ticker %s", ticker)
         encrypted_stock_data = []
 
         for price_data in stock_data_list:

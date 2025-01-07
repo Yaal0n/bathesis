@@ -21,7 +21,7 @@ def setup_logging():
     logging.getLogger('DataSender').setLevel(logging.DEBUG)
 
     logging.getLogger('CentralizedMLClient').setLevel(logging.DEBUG)
-    logging.getLogger('FLClient').setLevel(logging.DEBUG)
+    logging.getLogger('FLClient').setLevel(logging.INFO)
     logging.getLogger('ClientDatabaseHandler').setLevel(logging.INFO)
     logging.getLogger('TrainingClient').setLevel(logging.DEBUG)
 

@@ -85,13 +85,13 @@ class CentralizedMLClient(TrainingClient):
             self._send_evaluation_plot_to_server(hostname, port, evaluation_plot, ticker)
 
     def _send_evaluation_metrics(self, hostname: str, port: str, ticker: str, metrics: list):
-        server_url = f"{hostname}{port}/clients/{self.client_id}/evaluation/metrics"
+        server_url = f"{hostname}{port}/cml/clients/{self.client_id}/metrics"
 
         payload = ModelPerformance(ticker=ticker, metrics=metrics).dict()
         self._send_to_server(server_url, payload)
 
     def _send_evaluation_plot_to_server(self, hostname, port, plot, ticker):
-        server_url = f"{hostname}{port}/clients/{self.client_id}/evaluation/plot"
+        server_url = f"{hostname}{port}/cml/clients/{self.client_id}/plot"
 
         # Save plot to a BytesIO object
         buf = BytesIO()
