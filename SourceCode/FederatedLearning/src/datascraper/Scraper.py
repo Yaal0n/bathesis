@@ -1,14 +1,13 @@
 from abc import ABC, abstractmethod
 from typing import List
 from src.communication_helper import CommunicationDataModels
-import configparser
-import os
+
 import logging
 import src.logging_config
 from src.communication_helper.CommunicationDataModels import StockData
 from src.communication_helper.DataSender import DataSender
 from src.environment_configuration.ScraperConfigurationParser import ScraperConfigurationParser
-from src.exceptions.InvalidStartConifgurationException import InvalidStartConfigurationException
+
 
 src.logging_config.setup_logging()
 logger = logging.getLogger('Scraper')

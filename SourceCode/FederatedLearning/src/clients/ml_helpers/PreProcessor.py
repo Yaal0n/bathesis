@@ -2,7 +2,6 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Dict, List, Tuple
 
-import numpy as np
 import pandas as pd
 from sklearn.preprocessing import MinMaxScaler
 

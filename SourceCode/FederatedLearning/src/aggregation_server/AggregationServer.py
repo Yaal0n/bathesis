@@ -56,7 +56,8 @@ async def read_root():
 
             <h3>Client Management</h3>
             <ul>
-                <li><strong>POST /clients</strong>: Register a new client (FL or CML). Expects a <code>RegisterClientRequest</code> payload.</li>
+                <li><strong>POST /clients</strong>: Register a new client. Expects a <code>RegisterClientRequest</code> payload.</li>
+                <li><strong>GET /clients</strong>: Retrieve a list of all registered clients.</li>
             </ul>
 
             <h3>Global Model Management</h3>
@@ -91,18 +92,31 @@ async def read_root():
     return HTMLResponse(content=html_content)
 
 
+
 @app.post("/clients", status_code=200)
 async def register_client(client_request: RegisterClientRequest):
     try:
         client_id = client_request.client_id
-        client_encryption_key = client_request.client_encryption_key
-        model_manager.register_client(client_id, client_encryption_key)
+        model_manager.register_client(client_request)
         logger.info("Client with client_id %s and EClientType %s successfully registered!", client_id,
                     client_request.client_type)
         return {"clientID": client_id}
     except ClientRegistrationException as e:
         logger.error("Client registration failed: %s", str(e))
         raise ClientRegistrationException(f"Client registration failed: {str(e)}")
+
+
+@app.get("/clients", status_code=200)
+async def display_registered_clients():
+    try:
+        clients = [
+            {"client_id": client_id, **client_data}
+            for client_id, client_data in model_manager.registered_clients.items()
+        ]
+        return {"clients": clients}
+    except Exception as e:
+        logger.error("Error retrieving clients: %s", str(e))
+        return {"error": "Failed to retrieve clients"}
 
 
 @app.get("/global-model/weights/{client_id}", status_code=200)
@@ -131,11 +145,11 @@ async def get_global_model_weights(client_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/evaluation/data")
+@app.post("/evaluation/data", status_code=201)
 async def receive_model_evaluation_data(model_evaluation_data: TickerData):
     data_encryptor = Encryptor(config_parser.get_encryption_key())
     decrypted_model_evaluation_data = data_encryptor.decrypt_TickerData_to_StockData(model_evaluation_data)
-    model_manager.global_evaluation_dataset = decrypted_model_evaluation_data
+    model_manager.model_evaluation_dataset = decrypted_model_evaluation_data
 
 
 @app.post("/global-model/updates", status_code=200)
@@ -161,7 +175,7 @@ async def check_global_model_status(client_id: str):
     return {"status": model_manager.is_global_model_ready(client_id)}
 
 
-@app.post("/cml/clients/{client_id}/metrics")
+@app.post("/cml/clients/{client_id}/metrics", status_code=201)
 async def receive_evaluation_metrics(client_id: str, metrics: ModelPerformance):
     try:
         model_manager.save_client_evaluation_metrics(client_id, metrics.ticker, metrics.metrics)
@@ -187,7 +201,7 @@ async def get_evaluation_metrics(client_id: str):
         raise HTTPException(status_code=500, detail="An unexpected error occurred")
 
 
-@app.post("/cml/clients/{client_id}/plot")
+@app.post("/cml/clients/{client_id}/plots", status_code=201)
 async def receive_evaluation_plot(client_id: str, plot_data: PlotData):
     try:
         model_manager.store_evaluation_plot(client_id, plot_data.ticker, plot_data.image)
@@ -216,7 +230,7 @@ async def get_evaluation_plot(client_id: str, ticker: str):
 
 
 @app.get("/global-model/plots/{ticker}")
-async def get_evaluation_plot(ticker: str):
+async def get_global_model_evaluation_plot(ticker: str):
     try:
         image_base64 = model_manager.get_global_evaluation_plot(ticker)
         return Response(content=base64.b64decode(image_base64), media_type="image/png")
@@ -243,7 +257,7 @@ async def get_global_evaluation_metrics():
 
 
 @app.get("/global-model/convergence-plots/{ticker}")
-async def get_evaluation_plot(ticker: str):
+async def get_convergence_plot(ticker: str):
     try:
         image_base64 = model_manager.plot_convergence(ticker)
         return Response(content=base64.b64decode(image_base64), media_type="image/png")

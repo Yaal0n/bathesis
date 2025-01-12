@@ -30,7 +30,6 @@ class CentralizedMLClient(TrainingClient):
         self.preprocessor: PreProcessor
         self.model_type = model_type
 
-
     def _initialize_local_database(self):
         pass
 
@@ -50,12 +49,12 @@ class CentralizedMLClient(TrainingClient):
 
         for ticker in tickers:
             if self.model_type == "LSTM":
-                self.ticker_model[ticker] = LSTMModel(input_size, hidden_size, num_layers, output_size, learning_rate, epochs)
+                self.ticker_model[ticker] = LSTMModel(input_size, hidden_size, num_layers, output_size, learning_rate,
+                                                      epochs)
                 self.preprocessor = LSTMPreProcessor()
             else:
                 self.ticker_model[ticker] = LinearRegressionModel(input_size, output_size, learning_rate, epochs)
                 self.preprocessor = LinearRegPreProcessor()
-
 
     def process_received_data(self, training_data, testing_data, hostname, port):
         tickers = training_data.keys()
@@ -91,7 +90,7 @@ class CentralizedMLClient(TrainingClient):
         self._send_to_server(server_url, payload)
 
     def _send_evaluation_plot_to_server(self, hostname, port, plot, ticker):
-        server_url = f"{hostname}{port}/cml/clients/{self.client_id}/plot"
+        server_url = f"{hostname}{port}/cml/clients/{self.client_id}/plots"
 
         # Save plot to a BytesIO object
         buf = BytesIO()
@@ -104,14 +103,13 @@ class CentralizedMLClient(TrainingClient):
         payload = {"client_id": self.client_id, "ticker": ticker, "image": image_base64}
         self._send_to_server(server_url, payload)
 
+
 def main():
     distribution_server_hostname = client_config_parser.get_distribution_server_host_name()
     distribution_server_port = client_config_parser.get_distribution_server_port()
 
     aggregation_server_hostname = client_config_parser.get_aggregation_server_host_name()
     aggregation_server_port = client_config_parser.get_aggregation_server_port()
-
-
 
     model_type = client_config_parser.get_ml_modeltype()
 
@@ -123,9 +121,11 @@ def main():
 
     centralized_ml_client.register_at_server(aggregation_server_hostname, aggregation_server_port)
 
-    training_data, testing_data = centralized_ml_client.get_stock_data_from_server(distribution_server_hostname, distribution_server_port)
+    training_data, testing_data = centralized_ml_client.get_stock_data_from_server(distribution_server_hostname,
+                                                                                   distribution_server_port)
 
-    centralized_ml_client.process_received_data(training_data, testing_data, aggregation_server_hostname, aggregation_server_port)
+    centralized_ml_client.process_received_data(training_data, testing_data, aggregation_server_hostname,
+                                                aggregation_server_port)
 
 
 if __name__ == '__main__':

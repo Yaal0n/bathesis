@@ -7,12 +7,13 @@ services:
       dockerfile: docker/Dockerfile.DataDistributionServer
     container_name: datadistributionserver
     ports:
-      - 8000:8000
+    - 8000:8000
     healthcheck:
-      test: [ "CMD", "curl", "-f", "localhost:8000" ]
+      test: [CMD, curl, -f, 0.0.0.0:8000]
       interval: 5s
       timeout: 5s
       retries: 10
+
 
   aggregationserver:
     build:
@@ -20,7 +21,12 @@ services:
       dockerfile: docker/Dockerfile.AggregationServer
     container_name: aggregationserver
     ports:
-      - 8080:8080
+    - 8080:8080
+    healthcheck:
+      test: [ CMD, curl, -f, 0.0.0.0:8080 ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
   scrapercoordinator:
     build:
@@ -31,3 +37,30 @@ services:
       datadistributionserver:
         condition: service_healthy
 
+  flclient:
+    image: flclient_image:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.FLClient
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
+      aggregationserver:
+        condition: service_healthy
+    deploy:
+      mode: replicated
+      replicas: 10
+
+  centralized_ml_client:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.CentralizedMLClient
+    image: centralizedmlclient_image:latest
+    depends_on:
+      datadistributionserver:
+        condition: service_healthy
+      aggregationserver:
+        condition: service_healthy
+    deploy:
+      mode: replicated
+      replicas: 1

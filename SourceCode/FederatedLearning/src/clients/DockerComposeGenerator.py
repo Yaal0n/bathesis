@@ -51,38 +51,21 @@ class DockerComposeGenerator:
     def generate_docker_compose(self):
         docker_compose = self.load_existing_docker_compose()
 
-        for i in range(self.fl_client_amount):
-            service_name = f'flclient_{i + 1}'
-            docker_compose['services'][service_name] = {
-                'build': {
-                    'context': '.',
-                    'dockerfile': 'docker/Dockerfile.FLClient'
-                },
-                'image': 'flclient_image:latest',
-                'depends_on': {
-                    'datadistributionserver': {
-                        'condition': 'service_healthy'
-                    }
-                }
-            }
+        # Update replicas for FLClients
+        if 'flclient' in docker_compose['services']:
+            docker_compose['services']['flclient']['deploy']['replicas'] = self.fl_client_amount
+            logger.debug("Set FLClient replicas to %s", self.fl_client_amount)
+        else:
+            raise DockerComposeGenerationException(f"Invalid base_docker_compose.yml file! No flclient service found!")
 
-        for i in range(self.centralized_ml_amount):
-            service_name = f'centralized_ml_client_{i + 1}'
-            docker_compose['services'][service_name] = {
-                'build': {
-                    'context': '.',
-                    'dockerfile': 'docker/Dockerfile.CentralizedMLClient'
-                },
-                'image': 'centralizedmlclient_image:latest',
-                'depends_on': {
-                    'datadistributionserver': {
-                        'condition': 'service_healthy'
-                    }
-                }
-            }
+        # Update replicas for Centralized ML Clients
+        if 'centralized_ml_client' in docker_compose['services']:
+            docker_compose['services']['centralized_ml_client']['deploy']['replicas'] = self.centralized_ml_amount
+            logger.debug("Set Centralized ML Client replicas to %s", self.centralized_ml_amount)
+        else:
+            raise DockerComposeGenerationException(f"Invalid base_docker_compose.yml file! No centralized_ml_client service found!")
 
-        logger.debug("Following docker-compose.yml has been generated: %s", docker_compose)
-        logger.info("docker-compose.yml has been generated!")
+        logger.info("docker-compose.yml has been generated with updated replicas!")
 
         self.save_docker_compose(docker_compose)
 

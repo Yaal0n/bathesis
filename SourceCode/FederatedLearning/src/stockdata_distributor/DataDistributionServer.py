@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from src.communication_helper.DataEncryptor import Encryptor
 from .DistributionServerDataManager import DistributionServerDataManager
 from src.communication_helper.CommunicationDataModels import StockData, \
-    RegisterClientRequest, TickerData, EncryptedStockData, CentralizedMLData, ResponseModel
+    RegisterClientRequest, TickerData, EncryptedStockData, CentralizedMLData, TrainingData
 import logging
 import src.logging_config
 
@@ -64,8 +64,8 @@ async def read_root():
     return HTMLResponse(content=html_content)
 
 
-@app.post("/tickerdata", status_code=201)
-async def insert_data(ticker_data: TickerData):
+@app.post("/data/stocks", status_code=201)
+async def insert_stock_data(ticker_data: TickerData):
     try:
         for ticker, encrypted_stock_data in ticker_data.stock_data.items():
             decrypted_data_list = []
@@ -127,8 +127,8 @@ async def register_client(client_request: RegisterClientRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/training-data/status")
-async def check_ready():
+@app.get("/data/training/ready")
+async def check_training_data_ready():
     global data_first_time_ready
 
     tickers_needed = set(config_parser.get_tickers())
@@ -144,6 +144,52 @@ async def check_ready():
 
     return {"status": tickers_received == tickers_needed and len(
         data_manager.clients) == fl_clients_amount + centralized_ml_clients_amount}
+
+
+@app.get("/data/training/{client_id}", response_model=TrainingData)
+async def retrieve_stock_data(client_id: str):
+    try:
+        ticker_data_for_client = data_manager.get_ticker_data_for_client(client_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))  # Custom exception
+
+    client_encryptor = Encryptor(data_manager.client_encryption_keys[client_id])
+
+    def encrypt_stock_data(stock_data_list):
+        encrypted_stock_data = []
+        for price_data in stock_data_list:
+            encrypted_stock_data.append(
+                EncryptedStockData(
+                    encrypted_date=client_encryptor.encrypt(price_data.date),
+                    encrypted_closing_price=client_encryptor.encrypt(str(price_data.closing_price)),
+                    encrypted_opening_price=client_encryptor.encrypt(str(price_data.opening_price)),
+                    encrypted_highest_price=client_encryptor.encrypt(str(price_data.highest_price)),
+                    encrypted_lowest_price=client_encryptor.encrypt(str(price_data.lowest_price)),
+                    encrypted_volume=client_encryptor.encrypt(str(price_data.volume))
+                )
+            )
+        return encrypted_stock_data
+
+    if isinstance(ticker_data_for_client, tuple):
+        all_stocks, global_evaluation_dataset = ticker_data_for_client
+        encrypted_all_stocks = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list in
+                                all_stocks.items()}
+        encrypted_global_evaluation_dataset = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list
+                                               in global_evaluation_dataset.items()}
+
+        centralized_ml_data = CentralizedMLData(
+            all_stocks=encrypted_all_stocks,
+            global_evaluation_dataset=encrypted_global_evaluation_dataset
+        )
+
+        return centralized_ml_data
+
+    encrypted_data = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list in
+                      ticker_data_for_client.items()}
+
+    ticker_data = TickerData(stock_data=encrypted_data)
+
+    return ticker_data
 
 
 def send_evaluation_data_to_aggregation_server():
@@ -196,50 +242,3 @@ def send_evaluation_data_to_aggregation_server():
     else:
         logger.error("Failed to send evaluation data to aggregation server. Status code: %s", response.status_code)
         return False
-
-
-
-@app.get("/training-data/{client_id}", response_model=ResponseModel)
-async def get_stock_data(client_id: str):
-    try:
-        ticker_data_for_client = data_manager.get_ticker_data_for_client(client_id)
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))  # Custom exception
-
-    client_encryptor = Encryptor(data_manager.client_encryption_keys[client_id])
-
-    def encrypt_stock_data(stock_data_list):
-        encrypted_stock_data = []
-        for price_data in stock_data_list:
-            encrypted_stock_data.append(
-                EncryptedStockData(
-                    encrypted_date=client_encryptor.encrypt(price_data.date),
-                    encrypted_closing_price=client_encryptor.encrypt(str(price_data.closing_price)),
-                    encrypted_opening_price=client_encryptor.encrypt(str(price_data.opening_price)),
-                    encrypted_highest_price=client_encryptor.encrypt(str(price_data.highest_price)),
-                    encrypted_lowest_price=client_encryptor.encrypt(str(price_data.lowest_price)),
-                    encrypted_volume=client_encryptor.encrypt(str(price_data.volume))
-                )
-            )
-        return encrypted_stock_data
-
-    if isinstance(ticker_data_for_client, tuple):
-        all_stocks, global_evaluation_dataset = ticker_data_for_client
-        encrypted_all_stocks = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list in
-                                all_stocks.items()}
-        encrypted_global_evaluation_dataset = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list
-                                               in global_evaluation_dataset.items()}
-
-        centralized_ml_data = CentralizedMLData(
-            all_stocks=encrypted_all_stocks,
-            global_evaluation_dataset=encrypted_global_evaluation_dataset
-        )
-
-        return centralized_ml_data
-
-    encrypted_data = {ticker: encrypt_stock_data(stock_data_list) for ticker, stock_data_list in
-                      ticker_data_for_client.items()}
-
-    ticker_data = TickerData(stock_data=encrypted_data)
-
-    return ticker_data

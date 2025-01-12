@@ -1,10 +1,8 @@
-# stockdata_distributor/DistributionServerDataManager.py
-import random
-from math import ceil
+
 from typing import Dict, List, Union, Tuple
 import uuid
 
-from src.communication_helper.CommunicationDataModels import StockData, TickerData
+from src.communication_helper.CommunicationDataModels import StockData
 from src.communication_helper.EClientType import EClientType
 
 import logging

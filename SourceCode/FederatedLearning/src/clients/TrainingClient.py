@@ -62,7 +62,7 @@ class TrainingClient(ABC):
     def get_stock_data_from_server(self, hostname, port) -> Union[
         Dict[str, List[StockData]], Tuple[Dict[str, List[StockData]], Dict[str, List[StockData]]]]:
         try:
-            response = requests.get(f"{hostname}{port}/training-data/{self.client_id}")
+            response = requests.get(f"{hostname}{port}/data/training/{self.client_id}")
             response.raise_for_status()
             received_data = response.json()
 
@@ -147,7 +147,7 @@ class TrainingClient(ABC):
 
 
     def wait_for_training_data_ready(self, hostname: str, port: int):
-        url = f"{hostname}{port}/training-data/status"
+        url = f"{hostname}{port}/data/training/ready"
         while True:
             try:
                 response = requests.get(url)

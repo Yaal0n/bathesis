@@ -1,8 +1,8 @@
-import base64
+
 import logging
-from datetime import datetime, timedelta
+import sys
+
 import time
-from io import BytesIO
 
 import requests
 
@@ -99,7 +99,7 @@ class FLClient(TrainingClient):
             except Exception as e:
                 logger.error(f"Error during iteration {iteration} for client {self.client_id}: {str(e)}")
                 # Add a delay before retrying in case of transient issues
-                time.sleep(10)
+                #time.sleep(10)
                 continue  # Continue with the next iteration
 
 
@@ -145,6 +145,7 @@ def main():
 
     fl_client.process_received_data(received_data, aggregation_server_hostname, aggregation_server_port, fedavg_iterations)
 
+    sys.exit(0)
 
 if __name__ == '__main__':
     main()

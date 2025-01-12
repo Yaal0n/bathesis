@@ -69,4 +69,4 @@ class CentralizedMLData(BaseModel):
     all_stocks: Dict[str, List[EncryptedStockData]]
     global_evaluation_dataset: Dict[str, List[EncryptedStockData]]
 
-ResponseModel = Union[TickerData, CentralizedMLData]
+TrainingData = Union[TickerData, CentralizedMLData]

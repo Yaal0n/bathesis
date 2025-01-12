@@ -75,7 +75,7 @@ class DataSender:
 
         ticker_data = TickerData(stock_data=encrypted_data)
         response = requests.post(
-            f"{self.hostname}{self.port}/tickerdata",
+            f"{self.hostname}{self.port}/data/stocks",
             json=ticker_data.dict()
         )
 

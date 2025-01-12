@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 
 from src.clients.ml_helpers.LSTMPreProcessor import LSTMPreProcessor
 from src.clients.ml_helpers.LinearRegPreProcessor import LinearRegPreProcessor
-from src.communication_helper.CommunicationDataModels import StockData
+from src.communication_helper.CommunicationDataModels import StockData, RegisterClientRequest
 from src.communication_helper.DataEncryptor import Encryptor
 from src.exceptions.ClientEncryptionKeyNotFoundException import ClientEncryptionKeyNotFoundException
 from src.exceptions.ClientRegistrationException import ClientRegistrationException
@@ -26,6 +26,7 @@ class ModelManager:
     def __init__(self, input_size: int, hidden_size: int, num_layers: int, output_size: int, learning_rate, epochs,
                  fl_client_amount, centralized_ml_client_amount, model_type):
         self.client_encryption_keys: Dict[str, str] = {}
+        self.registered_clients = {}
         self.client_model_weights = {}
         self.client_samples_count = {}
 
@@ -51,11 +52,26 @@ class ModelManager:
             self.global_model = LinearRegressionModel(input_size, output_size, learning_rate, epochs)
             self.preprocessor = LinearRegPreProcessor()
 
-    def register_client(self, client_id: str, encryption_key: str):
+    #def register_client(self, client_id: str, encryption_key: str):
+     #   self.client_encryption_keys[client_id] = encryption_key
+
+      #  if client_id not in self.client_encryption_keys:
+       #     raise ClientRegistrationException(f"Failed to register client {client_id}")
+
+    def register_client(self, client_details: RegisterClientRequest):
+        client_id = client_details.client_id
+        encryption_key = client_details.client_encryption_key
+        client_type = client_details.client_type
+
         self.client_encryption_keys[client_id] = encryption_key
+        self.registered_clients[client_id] = {
+            "encryption_key": encryption_key,
+            "client_type": client_type
+        }
 
         if client_id not in self.client_encryption_keys:
             raise ClientRegistrationException(f"Failed to register client {client_id}")
+
 
     def get_global_model_weights(self, client_id):
         self.clients_fetched_weights.add(client_id)
@@ -106,7 +122,7 @@ class ModelManager:
         pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset)
         return self.global_model.evaluate_model(pre_processed_evaluation_data)
 
-    def get_model_evaluation_plot(self, ticker: str) -> str:
+    def get_global_evaluation_plot(self, ticker: str) -> str:
         pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset)
         evaluation_input_features, evaluation_target_features = pre_processed_evaluation_data[ticker]
         dates = [datetime.strptime(stock.date, '%Y-%m-%d') for stock in

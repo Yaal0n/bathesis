@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime
-from typing import List
+
 
 import src
 from src.environment_configuration.StartConfigurationParser import StartConfigurationParser
