@@ -15,10 +15,10 @@ class LinearRegPreProcessor(PreProcessor):
     def __init__(self):
         super().__init__()
 
-    def preprocess_received_data(self, total_data: Dict[str, List[StockData]]) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+    def preprocess_received_data(self, total_data: Dict[str, List[StockData]], fit_scaler) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
         lr_training_set = self._create_preprocessed_dataset(total_data)
 
-        normalized_training_set = self._normalize_data(lr_training_set, True)
+        normalized_training_set = self._normalize_data(lr_training_set, fit_scaler)
 
         return normalized_training_set
 
@@ -63,11 +63,11 @@ class LinearRegPreProcessor(PreProcessor):
 
         for ticker, (input_features, target_features) in data_to_normalize.items():
             if fit_scaler:
-                input_features = self.input_scaler.fit_transform(input_features)
-                target_features = self.input_scaler.fit_transform(target_features)
-            else:
-                input_features = self.input_scaler.transform(input_features)
-                target_features = self.input_scaler.transform(target_features)
+                self.input_scaler.fit(input_features)
+                self.target_scaler.fit(target_features)
+
+            input_features = self.input_scaler.transform(input_features)
+            target_features = self.target_scaler.transform(target_features)
 
             self._log_features_array(ticker, input_features, target_features)
 

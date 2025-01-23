@@ -17,27 +17,15 @@ logger = logging.getLogger('PreProcessor')
 class PreProcessor(ABC):
     def __init__(self):
         self.input_scaler = MinMaxScaler(feature_range=(0, 1))
+        self.target_scaler = MinMaxScaler(feature_range=(0, 1))
 
     @abstractmethod
-    def preprocess_received_data(self, total_data):
+    def preprocess_received_data(self, total_data, fit_scaler):
         pass
 
     @abstractmethod
-    def _normalize_data(self):
+    def _normalize_data(self, data_to_normalize, fit_scaler):
         pass
-
-    def _split_training_data(self, total_data: Dict[str, List[StockData]]) -> Tuple[
-        Dict[str, List[StockData]], Dict[str, List[StockData]]]:
-        training_data = {}
-        testing_data = {}
-
-        for ticker, stock_list in total_data.items():
-            sorted_stock_list = sorted(stock_list, key=lambda x: datetime.strptime(x.date, '%Y-%m-%d'))
-            split_index = int(len(sorted_stock_list) * 0.65)
-            training_data[ticker] = sorted_stock_list[:split_index]
-            testing_data[ticker] = sorted_stock_list[split_index:]
-
-        return training_data, testing_data
 
     def _log_features_array(self, ticker, input_features, target_features):
         logger.debug(f"Ticker: {ticker}")

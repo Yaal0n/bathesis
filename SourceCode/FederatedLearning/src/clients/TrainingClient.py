@@ -26,7 +26,7 @@ class TrainingClient(ABC):
 
     def _send_to_server(self, endpoint: str, payload: dict):
         response = requests.post(endpoint, json=payload)
-        if response.status_code == 200:
+        if response.status_code == 201 or response.status_code == 200:
             logger.info("Data sent successfully to endpoint %s", endpoint)
         else:
             logger.error(f"Failed to send data. Status code: {response.status_code}")
@@ -165,5 +165,5 @@ class TrainingClient(ABC):
         self.client_id = client_id
 
     @abstractmethod
-    def process_received_data(self):
+    def process_received_data(self, training_data, testing_data, hostname, port):
         pass

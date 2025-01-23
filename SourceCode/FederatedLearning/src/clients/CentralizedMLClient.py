@@ -27,7 +27,8 @@ class CentralizedMLClient(TrainingClient):
     def __init__(self, model_type):
         super().__init__(EClientType.CENTRALIZED_ML)
         self.ticker_model: Dict[str, MLModel] = {}
-        self.preprocessor: PreProcessor
+        # self.preprocessor: PreProcessor
+        self.preprocessors: Dict[str, PreProcessor] = {}
         self.model_type = model_type
 
     def _initialize_local_database(self):
@@ -51,26 +52,36 @@ class CentralizedMLClient(TrainingClient):
             if self.model_type == "LSTM":
                 self.ticker_model[ticker] = LSTMModel(input_size, hidden_size, num_layers, output_size, learning_rate,
                                                       epochs)
-                self.preprocessor = LSTMPreProcessor()
+                self.preprocessors[ticker] = LSTMPreProcessor()
             else:
                 self.ticker_model[ticker] = LinearRegressionModel(input_size, output_size, learning_rate, epochs)
-                self.preprocessor = LinearRegPreProcessor()
+                self.preprocessors[ticker] = LinearRegPreProcessor()
 
     def process_received_data(self, training_data, testing_data, hostname, port):
         tickers = training_data.keys()
 
         self._initialize_models(tickers)
 
-        preprocessed_training_data = self.preprocessor.preprocess_received_data(training_data)
-        preprocessed_testing_data = self.preprocessor.preprocess_received_data(testing_data)
+        # preprocessed_training_data = self.preprocessor.preprocess_received_data(training_data, True)
+        # preprocessed_testing_data = self.preprocessor.preprocess_received_data(testing_data, False)
 
         logger.debug("Tickers received by centralized ml client: %s", tickers)
 
         for ticker in tickers:
-            self.ticker_model[ticker].train_model(preprocessed_training_data)
-            evaluation_metrics = self.ticker_model[ticker].evaluate_model(preprocessed_testing_data)
+            preprocessed_training_data = self.preprocessors[ticker].preprocess_received_data(
+                {ticker: training_data[ticker]}, True
+            )
+            preprocessed_testing_data = self.preprocessors[ticker].preprocess_received_data(
+                {ticker: testing_data[ticker]}, False
+            )
 
-            # Send evaluation metrics for each ticker in the evaluation_metrics dictionary
+            logger.debug(f"Tickers in preprocessed training data: {preprocessed_training_data.keys()}")
+
+            self.ticker_model[ticker].train_model(preprocessed_training_data)
+
+            evaluation_metrics = self.ticker_model[ticker].evaluate_model(preprocessed_testing_data,
+                                                                          self.preprocessors[ticker].target_scaler)
+
             self._send_evaluation_metrics(hostname, port, ticker, [evaluation_metrics[ticker]])
 
             test_input_features, test_target_features = preprocessed_testing_data[ticker]
@@ -78,9 +89,8 @@ class CentralizedMLClient(TrainingClient):
                      testing_data[ticker][-len(test_target_features):]]
 
             evaluation_plot = self.ticker_model[ticker].plot_evaluation(test_input_features, test_target_features,
-                                                                        ticker, dates, self.preprocessor.input_scaler)
+                                                                        ticker, dates, self.preprocessors[ticker].target_scaler)
 
-            # Send evaluation plot to server
             self._send_evaluation_plot_to_server(hostname, port, evaluation_plot, ticker)
 
     def _send_evaluation_metrics(self, hostname: str, port: str, ticker: str, metrics: list):
@@ -92,14 +102,12 @@ class CentralizedMLClient(TrainingClient):
     def _send_evaluation_plot_to_server(self, hostname, port, plot, ticker):
         server_url = f"{hostname}{port}/cml/clients/{self.client_id}/plots"
 
-        # Save plot to a BytesIO object
         buf = BytesIO()
         plot.savefig(buf, format='png')
         buf.seek(0)
         image_base64 = base64.b64encode(buf.read()).decode('utf-8')
         buf.close()
 
-        # Send the image to the server
         payload = {"client_id": self.client_id, "ticker": ticker, "image": image_base64}
         self._send_to_server(server_url, payload)
 

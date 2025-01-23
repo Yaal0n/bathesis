@@ -25,10 +25,6 @@ class DistributionServerDataManager:
     def insert_stock_data_for_ticker(self, ticker: str, stock_data: List[StockData]):
         self.all_stocks[ticker] = stock_data
 
-        # for stock_ticker in self.all_stocks.keys():
-        #     logger.debug("Distribution Server Data after Insertion of Ticker %s: %s", stock_ticker,
-        #                  str(self.all_stocks[stock_ticker]))
-
         if self.all_stocks.get(ticker) != stock_data:
             raise StockDataInsertionException(f"Failed to insert stock data for ticker {ticker}")
 

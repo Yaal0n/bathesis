@@ -17,23 +17,23 @@ logger = logging.getLogger('LinearRegressionModel')
 class LinearRegressionModel(tf.keras.Model, MLModel):
     def __init__(self, input_size, output_size, learning_rate, epochs):
         super(LinearRegressionModel, self).__init__()
+
         self.model = Sequential([
             Input(shape=(input_size,)),
             Dense(output_size)
         ])
+
         self.criterion = tf.keras.losses.MeanSquaredError()
         self.optimizer = tf.keras.optimizers.Adam(learning_rate=learning_rate)
         self.epochs = epochs
-        # Initialize model with dummy data
+
         dummy_input = np.random.rand(1, input_size)
-        self(dummy_input)  # Build the model by calling it with dummy input
+        self(dummy_input)
 
     def call(self, inputs):
         return self.model(inputs)
 
-
     def plot_evaluation(self, X_test, y_test, ticker, dates, scaler):
-        # predictions = self.predict_model(X_test)
         predictions = self.predict(X_test)
         logger.debug("X_TEST FOR PREDICTIONS SHAPE: %s", X_test.shape)
         logger.debug("Y_TEST FOR PREDICTIONS SHAPE: %s", y_test.shape)
@@ -42,13 +42,11 @@ class LinearRegressionModel(tf.keras.Model, MLModel):
         full_y_test_array = np.zeros((y_test.shape[0], 2))
         full_predictions_array = np.zeros((predictions.shape[0], 2))
 
-        # Populate the arrays with y_test and predictions
         full_y_test_array[:, :2] = y_test
         full_predictions_array[:, :2] = predictions
 
-        # Perform inverse transform on the 2-feature arrays
-        y_test_denorm = scaler.inverse_transform(full_y_test_array)
-        predictions_denorm = scaler.inverse_transform(full_predictions_array)
+        y_test_denorm = scaler.inverse_transform(y_test)
+        predictions_denorm = scaler.inverse_transform(predictions)
 
         plt.figure(figsize=(14, 7))
         plt.plot(dates, y_test_denorm[:, 0], color='blue', label='Actual Closing Price')

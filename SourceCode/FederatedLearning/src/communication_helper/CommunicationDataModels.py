@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, SkipValidation
 from typing import Dict, List, Optional, Union
 
 from src.communication_helper import EClientType
@@ -39,16 +39,14 @@ class EncryptedStockData(BaseModel):
 
 
 class RegisterClientRequest(BaseModel):
-    client_type: EClientType
+    client_type: str
     client_encryption_key: str
     client_id: Optional[str] = None
-
-    class Config:
-        arbitrary_types_allowed = True
 
 
 class TickerData(BaseModel):
     stock_data: Dict[str, List[EncryptedStockData]]
+
 
 class ModelWeightsUpdate(BaseModel):
     client_id: str
@@ -56,17 +54,27 @@ class ModelWeightsUpdate(BaseModel):
     sample_amount: int
     round: int
 
+
 class ModelPerformance(BaseModel):
     ticker: str
     metrics: list
+
 
 class PlotData(BaseModel):
     client_id: str
     ticker: str
     image: str
 
+
 class CentralizedMLData(BaseModel):
     all_stocks: Dict[str, List[EncryptedStockData]]
     global_evaluation_dataset: Dict[str, List[EncryptedStockData]]
+
+
+class Scaler(BaseModel):
+    client_id: str
+    input_scaler: str
+    target_scaler: str
+
 
 TrainingData = Union[TickerData, CentralizedMLData]

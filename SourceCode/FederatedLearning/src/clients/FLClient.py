@@ -1,6 +1,4 @@
-
 import logging
-import sys
 
 import time
 
@@ -11,7 +9,7 @@ from src.clients.ClientDatabaseHandler import ClientDatabaseHandler
 from src.clients.TrainingClient import TrainingClient
 from src.clients.ml_helpers.LSTMPreProcessor import LSTMPreProcessor
 from src.clients.ml_helpers.LinearRegPreProcessor import LinearRegPreProcessor
-from src.communication_helper.CommunicationDataModels import ModelWeightsUpdate, ModelPerformance, StockData
+from src.communication_helper.CommunicationDataModels import ModelWeightsUpdate, ModelPerformance, StockData, Scaler
 from src.communication_helper.DataEncryptor import Encryptor
 
 from src.communication_helper.EClientType import EClientType
@@ -39,7 +37,7 @@ class FLClient(TrainingClient):
 
         data = response.json()
         encrypted_weights = data['initial_weights']
-        self.aggregation_round_counter = data['round']  # Set the round counter from the server
+        self.aggregation_round_counter = data['round']
 
         decryptor = Encryptor(self.encryption_key)
         decrypted_weights = decryptor.decrypt_weights(encrypted_weights)
@@ -49,7 +47,6 @@ class FLClient(TrainingClient):
 
     def update_local_model(self, model_weights):
         self.model.load_state_dict(model_weights)
-
 
     def _send_model_weights_to_server(self, hostname, port, model_weights, sample_count):
         server_url = f"{hostname}{port}/global-model/updates"
@@ -81,7 +78,7 @@ class FLClient(TrainingClient):
         client_database = ClientDatabaseHandler(received_data, self.client_id)
 
         total_data = client_database.fetch_raw_data_from_database()
-        training_set = self.preprocessor.preprocess_received_data(total_data)
+        training_set = self.preprocessor.preprocess_received_data(total_data, True)
 
         for iteration in range(fedavg_iterations):
             logger.debug("FedAvg Iteration: %s", iteration)
@@ -90,7 +87,6 @@ class FLClient(TrainingClient):
                 self.fetch_and_set_initial_weights(hostname, port)
 
                 model_weights = self.model.train_model(training_set)
-                logger.debug(f"Received model weights from AggregationServer: %s Round: %s", model_weights, self.aggregation_round_counter)
                 sample_count = len(training_set)
 
                 self._send_model_weights_to_server(hostname, port, model_weights, sample_count)
@@ -98,9 +94,8 @@ class FLClient(TrainingClient):
 
             except Exception as e:
                 logger.error(f"Error during iteration {iteration} for client {self.client_id}: {str(e)}")
-                # Add a delay before retrying in case of transient issues
-                #time.sleep(10)
-                continue  # Continue with the next iteration
+                time.sleep(10)
+                continue
 
 
 def main():
@@ -130,7 +125,6 @@ def main():
         model = LinearRegressionModel(input_size, output_size, learning_rate, epochs)
         preprocessor = LinearRegPreProcessor()
 
-
     fl_client = FLClient(model, preprocessor)
     client_id = fl_client.register_at_server(distribution_server_hostname, distribution_server_port)
     fl_client.set_client_id(client_id)
@@ -143,9 +137,11 @@ def main():
 
     fedavg_iterations = client_config_parser.get_fedavg_iterations()
 
-    fl_client.process_received_data(received_data, aggregation_server_hostname, aggregation_server_port, fedavg_iterations)
+    fl_client.process_received_data(received_data, aggregation_server_hostname, aggregation_server_port,
+                                    fedavg_iterations)
 
-    sys.exit(0)
+    logger.info(f"Finished all FedAvg Iterations")
+
 
 if __name__ == '__main__':
     main()

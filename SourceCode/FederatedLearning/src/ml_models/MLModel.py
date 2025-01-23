@@ -9,34 +9,36 @@ import src.logging_config
 src.logging_config.setup_logging()
 logger = logging.getLogger('MLModel')
 
+
 class MLModel(ABC):
-    def calculate_evaluation_metrics(self, y_true, y_pred):
-        mae = mean_absolute_error(y_true, y_pred)
-        mse = mean_squared_error(y_true, y_pred)
+    def calculate_evaluation_metrics(self, y_true, y_pred, scaler):
+        y_true_denorm = scaler.inverse_transform(y_true)
+        y_pred_denorm = scaler.inverse_transform(y_pred)
+
+        mae = mean_absolute_error(y_true_denorm, y_pred_denorm)
+        mse = mean_squared_error(y_true_denorm, y_pred_denorm)
         rmse = np.sqrt(mse)
-        r2 = r2_score(y_true, y_pred)
-        return {'mae': mae, 'mse': mse, 'rmse': rmse, 'r2': r2}
+        r2 = r2_score(y_true_denorm, y_pred_denorm)
+
+        return {'mae': mae, 'rmse': rmse, 'r2': r2}
 
     def train_model(self, train_data):
         self.compile(optimizer=self.optimizer, loss=self.criterion)
 
-        early_stopping = tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=10, restore_best_weights=True)
+        early_stopping = tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=20, restore_best_weights=True)
 
         for ticker, (X_train, y_train) in train_data.items():
-            # Split the data into training and validation sets
             validation_split = 0.2
             train_size = int(len(X_train) * (1 - validation_split))
             val_size = len(X_train) - train_size
 
-            # Ensure datasets are repeated indefinitely
             train_dataset = tf.data.Dataset.from_tensor_slices((X_train[:train_size], y_train[:train_size])).batch(
                 32).repeat()
             val_dataset = tf.data.Dataset.from_tensor_slices((X_train[train_size:], y_train[train_size:])).batch(
                 32).repeat()
 
-            # Calculate steps per epoch
-            steps_per_epoch = max(train_size // 32, 1)  # Ensure at least 1 step
-            validation_steps = max(val_size // 32, 1)  # Ensure at least 1 step
+            steps_per_epoch = max(train_size // 32, 1)
+            validation_steps = max(val_size // 32, 1)
 
             self.fit(train_dataset, validation_data=val_dataset, epochs=self.epochs, steps_per_epoch=steps_per_epoch,
                      validation_steps=validation_steps, callbacks=[early_stopping])
@@ -44,23 +46,19 @@ class MLModel(ABC):
         model_weights = self.get_weights()
         return model_weights
 
-    def evaluate_model(self, test_data):
+    def evaluate_model(self, test_data, scaler):
         self.compile(optimizer=self.optimizer, loss=self.criterion)
         evaluation_metrics = {}
+
         for ticker, (X_test, y_test) in test_data.items():
             predictions = self.predict(X_test)
-            metrics = self.calculate_evaluation_metrics(y_test, predictions)
+            metrics = self.calculate_evaluation_metrics(y_test, predictions, scaler)
 
-            # Calculate the current loss
             loss = self.evaluate(X_test, y_test, verbose=1)
             logger.info(f'Evaluation loss for {ticker}: {loss}')
 
             evaluation_metrics[ticker] = metrics
         return evaluation_metrics
-
-    # @abstractmethod
-    # def evaluate_model(self, test_data):
-    #     pass
 
     @abstractmethod
     def plot_evaluation(self, X_test, y_test, ticker, dates, scaler):

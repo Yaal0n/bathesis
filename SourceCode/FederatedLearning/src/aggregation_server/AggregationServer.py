@@ -1,10 +1,13 @@
+import numpy as np
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
+from sklearn.preprocessing import MinMaxScaler
 
 from src.aggregation_server.ModelManager import ModelManager
+from src.communication_helper import DataEncryptor
 from src.communication_helper.CommunicationDataModels import StockData, \
-    RegisterClientRequest, TickerData, EncryptedStockData, ModelWeightsUpdate, ModelPerformance, PlotData
+    RegisterClientRequest, TickerData, EncryptedStockData, ModelWeightsUpdate, ModelPerformance, PlotData, Scaler
 import logging
 import src.logging_config
 from src.communication_helper.DataEncryptor import Encryptor
@@ -92,7 +95,6 @@ async def read_root():
     return HTMLResponse(content=html_content)
 
 
-
 @app.post("/clients", status_code=200)
 async def register_client(client_request: RegisterClientRequest):
     try:
@@ -170,7 +172,7 @@ async def receive_model_update(update: ModelWeightsUpdate):
     return {"status": "Model weights update received"}
 
 
-@app.get("/global-model/ready/{client_id}", status_code=200)
+@app.get("/global-model/ready/{client_id}")
 async def check_global_model_status(client_id: str):
     return {"status": model_manager.is_global_model_ready(client_id)}
 

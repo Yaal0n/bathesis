@@ -34,3 +34,4 @@ def setup_logging():
 
     logging.getLogger('LSTMModel').setLevel(logging.DEBUG)
     logging.getLogger('LSTMPreProcessor').setLevel(logging.DEBUG)
+    logging.getLogger('MLModel').setLevel(logging.DEBUG)

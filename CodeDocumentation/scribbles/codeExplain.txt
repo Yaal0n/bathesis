@@ -10,5 +10,3 @@ code explanations:
 	run distributionserver			execute run_data_distribution_server.py with 
 
 	requirements.txt			contains all needed packages/libraries for project, can be updated by pip freeze > requirements.txt, packages from it can be installed by pip install -r requirements.txt
-
-alabaster @ file:///home/ktietz/src/ci/alabaster_1611921544520/work

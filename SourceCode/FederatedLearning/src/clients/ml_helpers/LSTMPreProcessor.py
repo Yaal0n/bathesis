@@ -12,33 +12,36 @@ import src.logging_config
 src.logging_config.setup_logging()
 logger = logging.getLogger('LSTMPreProcessor')
 
+
 class LSTMPreProcessor(PreProcessor):
     def __init__(self):
         super().__init__()
 
+    def preprocess_received_data(self, total_data: Dict[str, List[StockData]], fit_scaler) -> Dict[
+        str, Tuple[np.ndarray, np.ndarray]]:
+        normalized_training_set = self._normalize_data(total_data, fit_scaler)
 
-    def preprocess_received_data(self, total_data: Dict[str, List[StockData]]) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
-        normalized_training_set = self._normalize_data(total_data, True)
+        preprocessed_dataset = self._create_lstm_dataset(normalized_training_set)
 
-        training_set = self._create_lstm_dataset(normalized_training_set)
+        return preprocessed_dataset
 
-        # reshaped_training_data = self._reshape_input(training_set)
-
-        return training_set
-
-
-    def _create_lstm_dataset(self, stock_data: Dict[str, List[StockData]], time_steps: int = 5) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+    def _create_lstm_dataset(self, stock_data: Dict[str, List[StockData]]) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+        time_steps = 5
         lstm_dataset = {}
 
         for ticker, stock_list in stock_data.items():
             input_features = []
             target_features = []
 
-            # Convert stock_list to a NumPy array for easier slicing
-            stock_data_array = np.array([[s.closing_price, s.opening_price, s.highest_price, s.lowest_price, s.volume] for s in stock_list])
+            stock_data_array = []
+            for stock_attributes in stock_list:
+                stock_data_array.append(
+                    [stock_attributes.closing_price, stock_attributes.opening_price, stock_attributes.highest_price,
+                     stock_attributes.lowest_price, stock_attributes.volume])
+            stock_data_array = np.array(stock_data_array)
 
             for i in range(time_steps, len(stock_data_array)):
-                input_features.append(stock_data_array[i-time_steps:i, :])
+                input_features.append(stock_data_array[i - time_steps:i, :])
                 target_features.append(stock_data_array[i, :2])  # Assuming closing and opening prices are the targets
 
             input_features = np.array(input_features)
@@ -66,22 +69,29 @@ class LSTMPreProcessor(PreProcessor):
 
             values = df.drop(columns=['date']).values
 
-            if fit_scaler:
-                values = self.input_scaler.fit_transform(values)
-            else:
-                values = self.input_scaler.transform(values)
+            input_values = values[:, 2:]
+            target_values = values[:, :2]
 
-            normalized_stock_list = []
-            for i in range(len(stock_list)):
-                normalized_stock = StockData(
+            if fit_scaler:
+                self.input_scaler.fit(input_values)
+                self.target_scaler.fit(target_values)
+
+            input_values = self.input_scaler.transform(input_values)
+            target_values = self.target_scaler.transform(target_values)
+
+            normalized_values = np.hstack((target_values, input_values))
+
+            normalized_stock_list = [
+                StockData(
                     date=stock_list[i].date,
-                    closing_price=values[i, 0],
-                    opening_price=values[i, 1],
-                    highest_price=values[i, 2],
-                    lowest_price=values[i, 3],
-                    volume=values[i, 4]
+                    closing_price=normalized_values[i, 0],
+                    opening_price=normalized_values[i, 1],
+                    highest_price=normalized_values[i, 2],
+                    lowest_price=normalized_values[i, 3],
+                    volume=normalized_values[i, 4]
                 )
-                normalized_stock_list.append(normalized_stock)
+                for i in range(len(stock_list))
+            ]
 
             normalized_data[ticker] = normalized_stock_list
 

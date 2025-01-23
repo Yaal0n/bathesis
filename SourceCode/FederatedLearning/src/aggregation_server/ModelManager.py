@@ -1,6 +1,7 @@
 import base64
 from datetime import datetime
 from io import BytesIO
+from threading import Lock
 from typing import List, Dict, Any
 
 import numpy as np
@@ -10,6 +11,7 @@ from src.clients.ml_helpers.LSTMPreProcessor import LSTMPreProcessor
 from src.clients.ml_helpers.LinearRegPreProcessor import LinearRegPreProcessor
 from src.communication_helper.CommunicationDataModels import StockData, RegisterClientRequest
 from src.communication_helper.DataEncryptor import Encryptor
+from src.exceptions.AggregationServerException import AggregationServerException
 from src.exceptions.ClientEncryptionKeyNotFoundException import ClientEncryptionKeyNotFoundException
 from src.exceptions.ClientRegistrationException import ClientRegistrationException
 from src.ml_models.LSTMModel import LSTMModel
@@ -45,6 +47,13 @@ class ModelManager:
 
         self.aggregation_round_counter = 0
 
+        self.fit_scaler = True
+
+        # self.current_round_submissions = 0
+        # self.lock = Lock()
+
+        # self.model_type = model_type
+
         if model_type == "LSTM":
             self.global_model = LSTMModel(input_size, hidden_size, num_layers, output_size, learning_rate, epochs)
             self.preprocessor = LSTMPreProcessor()
@@ -52,11 +61,6 @@ class ModelManager:
             self.global_model = LinearRegressionModel(input_size, output_size, learning_rate, epochs)
             self.preprocessor = LinearRegPreProcessor()
 
-    #def register_client(self, client_id: str, encryption_key: str):
-     #   self.client_encryption_keys[client_id] = encryption_key
-
-      #  if client_id not in self.client_encryption_keys:
-       #     raise ClientRegistrationException(f"Failed to register client {client_id}")
 
     def register_client(self, client_details: RegisterClientRequest):
         client_id = client_details.client_id
@@ -71,7 +75,6 @@ class ModelManager:
 
         if client_id not in self.client_encryption_keys:
             raise ClientRegistrationException(f"Failed to register client {client_id}")
-
 
     def get_global_model_weights(self, client_id):
         self.clients_fetched_weights.add(client_id)
@@ -119,11 +122,18 @@ class ModelManager:
         return self.performance_plots[client_id][ticker]
 
     def get_global_metrics(self):
-        pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset)
-        return self.global_model.evaluate_model(pre_processed_evaluation_data)
+        if not self.global_model_ready:
+            raise AggregationServerException("Global model was not ready yet.")
+
+        pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset, self.fit_scaler)
+
+        return self.global_model.evaluate_model(pre_processed_evaluation_data, self.preprocessor.target_scaler)
 
     def get_global_evaluation_plot(self, ticker: str) -> str:
-        pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset)
+        if not self.global_model_ready:
+            raise AggregationServerException("Global model was not ready yet.")
+
+        pre_processed_evaluation_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset, self.fit_scaler)
         evaluation_input_features, evaluation_target_features = pre_processed_evaluation_data[ticker]
         dates = [datetime.strptime(stock.date, '%Y-%m-%d') for stock in
                  self.model_evaluation_dataset[ticker][-len(evaluation_target_features):]]
@@ -134,8 +144,7 @@ class ModelManager:
 
         evaluation_plot = self.global_model.plot_evaluation(evaluation_input_features, evaluation_target_features,
                                                             ticker,
-                                                            dates, self.preprocessor.input_scaler)
-
+                                                            dates, self.preprocessor.target_scaler)
         buf = BytesIO()
         evaluation_plot.savefig(buf, format='png')
         buf.seek(0)
@@ -183,31 +192,31 @@ class ModelManager:
         self.client_model_weights.clear()
         self.clients_fetched_weights.clear()
 
-        # Evaluate the global model and store metrics for convergence plot
-        pre_processed_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset)
-        metrics = self.global_model.evaluate_model(pre_processed_data)
+        pre_processed_data = self.preprocessor.preprocess_received_data(self.model_evaluation_dataset, self.fit_scaler)
+        self.fit_scaler = False
 
-        # Initialize convergence metrics for each ticker if not already initialized
+        metrics = self.global_model.evaluate_model(pre_processed_data, self.preprocessor.target_scaler)
+
         for ticker in metrics:
             if ticker not in self.convergence_metrics:
                 self.convergence_metrics[ticker] = []
             self.convergence_metrics[ticker].append(metrics[ticker])
 
-        # Log the number of iterations collected
         for ticker in self.convergence_metrics:
             logger.info(f"Iteration {len(self.convergence_metrics[ticker])} collected for ticker {ticker}")
 
-        # Increment the round counter after successful aggregation
         self.aggregation_round_counter += 1
 
     def plot_convergence(self, ticker: str):
         """
         Plot the convergence of evaluation metrics over iterations for a specific ticker.
         """
+        if not self.global_model_ready:
+            raise AggregationServerException("Global model was not ready yet.")
+
         if ticker not in self.convergence_metrics:
             raise ValueError(f"No convergence metrics found for ticker {ticker}")
 
-        # Log the total number of iterations
         total_iterations = len(self.convergence_metrics[ticker])
         logger.info(f"Total iterations for {ticker}: {total_iterations}")
 
@@ -236,4 +245,3 @@ class ModelManager:
 
     def is_global_model_ready(self, client_id: str) -> bool:
         return self.global_model_ready and client_id not in self.clients_fetched_weights
-
